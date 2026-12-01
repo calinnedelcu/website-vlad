@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-27T13:49:16.620Z",
+  "updatedAt": "2026-12-01T22:33:55.467Z",
   "properties": {
     "2805124": {
       "id": "2805124",
@@ -3053,7 +3053,7 @@
       "segment": "rezidential",
       "deal": "inchiriere",
       "price": {
-        "amount": 3500,
+        "amount": 3200,
         "currency": "EUR",
         "period": "luna"
       },
@@ -3165,7 +3165,7 @@
       "segment": "rezidential",
       "deal": "inchiriere",
       "price": {
-        "amount": 3500,
+        "amount": 3200,
         "currency": "EUR",
         "period": "luna"
       },
