@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T15:11:15.415Z",
+  "updatedAt": "2026-12-11T20:48:15.245Z",
   "properties": {
     "2805124": {
       "id": "2805124",
@@ -1480,7 +1480,7 @@
     },
     "3323087": {
       "id": "3323087",
-      "listed": true,
+      "listed": false,
       "sourceUrl": "https://www.trimbitasu-estate.ro/spatiu-industrial-2-camere-de-inchiriat-central-magurele-cp3323087/",
       "sourceTitle": "Cort Industrial 300 mp Teren 900 mp Birouri",
       "kind": "hala",
@@ -1517,7 +1517,8 @@
       "zone": {
         "slug": "magurele",
         "county": "ilfov"
-      }
+      },
+      "goneAt": "2026-12-11"
     },
     "3325351": {
       "id": "3325351",
@@ -1951,7 +1952,7 @@
     },
     "3357374": {
       "id": "3357374",
-      "listed": true,
+      "listed": false,
       "sourceUrl": "https://www.trimbitasu-estate.ro/spatiu-comercial-7-camere-de-vanzare-universitate-bucuresti-cp3357374/",
       "sourceTitle": "Universitate - Praporgescu | Imobil/Casa SIngur Curte | 250 mp utili",
       "kind": "spatiu comercial",
@@ -1988,7 +1989,8 @@
       "zone": {
         "slug": "universitate",
         "county": "bucuresti"
-      }
+      },
+      "goneAt": "2026-12-11"
     },
     "3357375": {
       "id": "3357375",
@@ -2032,7 +2034,7 @@
     },
     "3361396": {
       "id": "3361396",
-      "listed": true,
+      "listed": false,
       "sourceUrl": "https://www.trimbitasu-estate.ro/spatiu-comercial-5-camere-de-inchiriat-tineretului-bucuresti-cp3361396/",
       "sourceTitle": "Spatiu Comercial Stradal Calea Vacaresti | VAD Vitrina 8 m",
       "kind": "spatiu comercial",
@@ -2067,7 +2069,10 @@
       "zone": {
         "slug": "tineretului",
         "county": "bucuresti"
-      }
+      },
+      "goneAt": "2026-12-11",
+      "outcome": "withdrawn",
+      "outcomeAt": "2026-12-11"
     },
     "3371034": {
       "id": "3371034",
@@ -2247,7 +2252,7 @@
     },
     "3378108": {
       "id": "3378108",
-      "listed": true,
+      "listed": false,
       "sourceUrl": "https://www.trimbitasu-estate.ro/spatiu-de-birouri-5-camere-de-inchiriat-tineretului-bucuresti-cp3378108/",
       "sourceTitle": "Spatiu Birouri Stradal Calea Vacaresti | VAD Vitrina 8 m",
       "kind": "birouri",
@@ -2282,7 +2287,8 @@
       "zone": {
         "slug": "tineretului",
         "county": "bucuresti"
-      }
+      },
+      "goneAt": "2026-12-11"
     },
     "3382870": {
       "id": "3382870",
@@ -2919,7 +2925,7 @@
     },
     "3516885": {
       "id": "3516885",
-      "listed": true,
+      "listed": false,
       "sourceUrl": "https://www.trimbitasu-estate.ro/casa-vila-7-camere-de-vanzare-universitate-bucuresti-cp3516885/",
       "sourceTitle": "Universitate - Praporgescu | Imobil/Casa SIngur Curte | 250 mp utili",
       "kind": "vila",
@@ -2957,7 +2963,8 @@
           "3119856/9effe8a4-80d8-4867-b873-921b8ab2d242.jpg",
           "3119856/7956271f-a600-4afc-94a3-80cffdb50419.jpg"
         ]
-      }
+      },
+      "goneAt": "2026-12-11"
     },
     "3520036": {
       "id": "3520036",
@@ -3013,7 +3020,7 @@
       "segment": "rezidential",
       "deal": "inchiriere",
       "price": {
-        "amount": 360,
+        "amount": 350,
         "currency": "EUR",
         "period": "luna"
       },
@@ -3193,6 +3200,45 @@
           "3528347/a3b047d4-1042-49d4-b507-de22c0bf931b.jpg",
           "3528347/df90d5ad-3654-487f-8c21-bd6d4c85097e.jpeg",
           "3528347/6531db36-357a-4106-a56c-020c8221e760.jpg"
+        ]
+      }
+    },
+    "3589343": {
+      "id": "3589343",
+      "listed": true,
+      "sourceUrl": "https://www.trimbitasu-estate.ro/spatiu-de-birouri-5-camere-de-inchiriat-tineretului-bucuresti-cp3589343/",
+      "sourceTitle": "Spatiu Birouri Stradal Calea Vacaresti | VAD Vitrina 8 m",
+      "kind": "birouri",
+      "segment": "comercial",
+      "deal": "inchiriere",
+      "price": {
+        "amount": 800,
+        "currency": "EUR",
+        "period": "luna"
+      },
+      "specs": {
+        "surface": 100,
+        "rooms": 5,
+        "baths": 1,
+        "year": 1940
+      },
+      "sourceLocality": "Bucuresti",
+      "zone": {
+        "slug": "tineretului",
+        "county": "bucuresti"
+      },
+      "story": [
+        "Comision 0% pentru chiriaș!",
+        "Vă propunem spre închiriere un spațiu de Birouri situat pe Calea Văcărești nr. 251. Spațiul are o suprafață de aproximativ 100 mp, fiind compartimentat conform fotografiilor de prezentare. Proprietatea este alcătuită din 3 birouri, 1 grup sanitar și 1 sala generoasa, prin care se realizează accesul către birouri. Ca punct de reper proprietatea se află lângă Pizzeria Volare Alegro, la doar 2 minute de mers pe jos de Parcul Lumea Copiilor și la aproximativ 9 minute de stația de metrou Mihai Bravu, conform Google Maps. Pentru a înțelege mai bine compartimentarea și amplasarea spațiului, vă invităm să urmăriți videoclipul de prezentare.",
+        "Vă așteptăm cu drag la vizionare!"
+      ],
+      "media": {
+        "cover": "3378108/6258a65e-685f-4b37-89c4-cdf7eb8bf2ac.jpg",
+        "gallery": [
+          "3378108/6bb01431-52e9-4400-94b5-4cac36f75857.jpg",
+          "3378108/17b98147-5cc2-4f2b-8f9d-4b03701b9a9d.jpg",
+          "3378108/2d4babfd-413e-49c0-937b-d8222bf7c05e.jpg",
+          "3378108/4bf2f7a7-d2d5-4123-88a9-e6e645059102.jpg"
         ]
       }
     }
