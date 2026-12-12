@@ -1,0 +1,19 @@
+name = "vlad-semnare"
+main = "src/index.ts"
+compatibility_date = "2026-12-12"
+
+[vars]
+ALLOWED_ORIGINS = "https://vlad-nedelcu.ro,http://localhost:3000"
+
+# Replace database_id with the id printed by `wrangler d1 create vlad-semnare`.
+[[d1_databases]]
+binding = "DB"
+database_name = "vlad-semnare"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "vlad-semnare-files"
+
+# Secrets (wrangler secret put): PEPPER, ADMIN_PASSWORD_SHA256, TURNSTILE_SECRET
