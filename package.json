@@ -10,7 +10,8 @@
     "media": "node scripts/fetch-media.mjs && node scripts/photo-twins.mjs && node scripts/build-og.mjs",
     "geo": "node scripts/fetch-geo.mjs",
     "sync": "node scripts/sync-properties.mjs",
-    "check:map": "node scripts/check-map.mjs"
+    "check:map": "node scripts/check-map.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "next": "16.2.12",
@@ -19,12 +20,13 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }
