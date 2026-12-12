@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T20:48:15.245Z",
+  "updatedAt": "2026-12-12T19:35:55.017Z",
   "properties": {
     "2805124": {
       "id": "2805124",
@@ -2288,7 +2288,9 @@
         "slug": "tineretului",
         "county": "bucuresti"
       },
-      "goneAt": "2026-12-11"
+      "goneAt": "2026-12-11",
+      "outcome": "withdrawn",
+      "outcomeAt": "2026-12-12"
     },
     "3382870": {
       "id": "3382870",
@@ -2964,7 +2966,9 @@
           "3119856/7956271f-a600-4afc-94a3-80cffdb50419.jpg"
         ]
       },
-      "goneAt": "2026-12-11"
+      "goneAt": "2026-12-11",
+      "outcome": "withdrawn",
+      "outcomeAt": "2026-12-12"
     },
     "3520036": {
       "id": "3520036",
