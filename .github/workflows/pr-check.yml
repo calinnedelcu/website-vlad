@@ -1,0 +1,35 @@
+name: Verificare PR
+
+# Rulează pe fiecare PR spre main aceleași verificări ca deploy-ul (lint, hartă,
+# build), fără să publice nimic. Un PR roșu nu se unește.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Verifică harta
+        run: node scripts/check-map.mjs
+
+      - run: npm run lint
+
+      - name: Build static
+        run: npm run build
