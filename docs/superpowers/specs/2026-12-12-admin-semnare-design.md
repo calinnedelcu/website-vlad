@@ -219,6 +219,28 @@ name or property. Detail page: all fields, per-signer status and link
 delete (GDPR erasure: removes rows and files, keeps an `events` entry
 without personal data).
 
+### Signing order, hashes and links
+
+- **Parallel signing.** Client and owner can sign in any order. Each signer
+  sees the full document with Vlad's deal fields and their own fields filled;
+  the other party's identity block shows "Se completează de PROPRIETAR" /
+  "de CLIENT". The terms (everything Vlad filled) are frozen when the
+  document is created and cannot be edited afterwards.
+- **`text_sha256` per signer** = sha256 of the rendered text that signer saw:
+  template version + deal fields + their own fields, other party's block as
+  the placeholder text above. This proves which terms they agreed to.
+- **Document hash** (`final_pdf_sha256`'s companion, `document_sha256`) =
+  sha256 of the final rendered text with every field filled, computed before
+  the PDF is built and printed in the evidence section. The PDF file hash is
+  stored separately and is not printed in the PDF.
+- **Copies.** Both parties get the complete signed document, as on paper
+  (contract clause 5.4: one copy for each party). So either signer's link can
+  download the full final PDF.
+- **Token states:** `unused` → `signed` → expired. A signed token can no
+  longer submit, but keeps serving the final PDF download until it expires.
+  No re-signing: if a signer made a mistake, Vlad cancels the document and
+  creates a new one.
+
 ### Evidence
 
 A finger signature is a simple electronic signature: valid, weaker than a
@@ -260,6 +282,12 @@ and Vlad on 2026-12-12; the agency should know.
   sign, PDF looks right.
 - Rollout: ship the admin unlinked; Vlad tests with fake data; delete test
   data; then real use.
+- **Go-live gate:** real use starts only after the agency approves the three
+  texts and sets the data retention period. Building can proceed before that
+  with the current texts; the approved wording becomes template version 1 at
+  go-live, and anything created before is test data and gets deleted.
+- Retention in v1: manual delete per document. Automatic expiry is added
+  only if the agency's retention rule needs it.
 
 ## Decided by Rares (this conversation)
 
@@ -279,6 +307,10 @@ and Vlad on 2026-12-12; the agency should know.
 - No notifications in v1.
 - Signers can download the final PDF from their link until it expires.
 - Templates as versioned code, not runtime .docx.
+- Parallel signing with per-signer and whole-document hashes (see Signing
+  order); both parties can download the complete signed PDF.
+- No re-signing; mistakes mean cancel and recreate.
+- Go-live waits for the agency's approval of the texts and retention period.
 
 ## Left to the builder
 
