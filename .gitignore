@@ -50,3 +50,8 @@ next-env.d.ts
 /sync-report.json
 /summary.md
 /issue.md
+
+# Cloudflare Worker
+/worker/node_modules/
+/worker/dist-dryrun/
+/worker/.wrangler/
