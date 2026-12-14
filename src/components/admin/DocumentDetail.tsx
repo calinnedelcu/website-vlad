@@ -9,10 +9,10 @@ import { useAdmin } from "./AdminShell";
 import { Confirm } from "./Confirm";
 import { Badges } from "./DocumentList";
 import { fileBase } from "./export";
-import { saveBytes } from "../../lib/pdf/input";
+import { saveBytes, TemplateVersionError } from "../../lib/pdf/input";
 import { loadSignatures, makePdf } from "./files";
 import { LinkCard } from "./LinkCard";
-import { dealLabel, KIND_LABEL, ROLE_LABEL } from "./state";
+import { dealLabel, ignoreMissing, KIND_LABEL, ROLE_LABEL } from "./state";
 import { BUTTON, BUTTON_DANGER, BUTTON_LINE, fmtDateTime } from "./ui";
 import { useLoad } from "./useLoad";
 
@@ -44,7 +44,7 @@ export function DocumentDetail() {
     try {
       saveBytes(`${fileBase(d)}.pdf`, await makePdf(d, await loadSignatures(d)), "application/pdf");
     } catch (e) {
-      setActionError(e instanceof ApiError ? fail(e) : "Nu am putut crea PDF-ul. Încearcă din nou.");
+      setActionError(e instanceof ApiError ? fail(e) : e instanceof TemplateVersionError ? e.message : "Nu am putut crea PDF-ul. Încearcă din nou.");
     } finally {
       setPdfBusy(false);
     }
@@ -114,13 +114,13 @@ export function DocumentDetail() {
                     </div>
                   ))}
                 </dl>
-                {s.state === "unused" && d.status !== "anulat" && (
+                {(s.state === "unused" ? d.status !== "anulat" : d.status === "semnat") && (
                   <button type="button" className={BUTTON_LINE} onClick={() => setDialog({ t: "regen", role: s.role })}>
-                    Generează link nou
+                    {s.state === "unused" ? "Generează link nou" : "Link nou pentru descărcarea copiei"}
                   </button>
                 )}
                 {fresh && d.status !== "anulat" && (
-                  <LinkCard role={fresh.role} token={fresh.token} expiresAt={fresh.expiresAt} propertyTitle={d.propertyTitle} phone={s.fields.telefon ?? (s.role === "client" ? clientPhone : undefined)} />
+                  <LinkCard download={s.state === "signed"} role={fresh.role} token={fresh.token} expiresAt={fresh.expiresAt} propertyTitle={d.propertyTitle} phone={s.fields.telefon ?? (s.role === "client" ? clientPhone : undefined)} />
                 )}
               </div>
             );
@@ -187,6 +187,9 @@ export function DocumentDetail() {
           <p>
             Linkul vechi al părții <strong>{ROLE_LABEL[dialog.role].toLowerCase()}</strong> nu va mai funcționa. Noul link se afișează o singură dată, imediat după.
           </p>
+          {d.signers.find((x) => x.role === dialog.role)?.state === "signed" && (
+            <p>Partea a semnat deja. Noul link servește doar la descărcarea documentului semnat (copia), nu permite o a doua semnare.</p>
+          )}
         </Confirm>
       )}
       {dialog?.t === "delete" && (
@@ -198,12 +201,9 @@ export function DocumentDetail() {
           onCancel={() => setDialog(null)}
           onConfirm={async (alsoRequest) => {
             try {
-              await deleteDocument(d.documentId);
-              if (alsoRequest && d.requestId) {
-                await deleteRequest(d.requestId).catch((e) => {
-                  if (!(e instanceof ApiError && e.status === 404)) throw e;
-                });
-              }
+              // 404 = already deleted by an earlier attempt; carry on so the linked request is still removed.
+              await deleteDocument(d.documentId).catch(ignoreMissing);
+              if (alsoRequest && d.requestId) await deleteRequest(d.requestId).catch(ignoreMissing);
             } catch (e) {
               return fail(e);
             }

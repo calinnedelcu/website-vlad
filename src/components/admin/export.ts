@@ -28,10 +28,21 @@ export interface ExportItem {
   signatures: Partial<Record<SignerRole, Uint8Array>>;
 }
 
+/** A document that could not be fetched or rendered; it is listed in data.json instead of aborting the export. */
+export interface SkippedDoc {
+  id: string;
+  error: string;
+}
+
 /** The archive layout: `data.json`, `pdf/<base>.pdf`, `semnaturi/<base>-<role>.png`. */
-export function buildExportFiles(items: ExportItem[], requests: RequestRow[], now: Date): Record<string, Uint8Array> {
+export function buildExportFiles(
+  items: ExportItem[],
+  requests: RequestRow[],
+  now: Date,
+  skipped: SkippedDoc[] = [],
+): Record<string, Uint8Array> {
   const out: Record<string, Uint8Array> = {};
-  const json = { exportedAt: now.toISOString(), requests, documents: items.map((i) => i.detail) };
+  const json = { exportedAt: now.toISOString(), requests, documents: items.map((i) => i.detail), skipped };
   out["data.json"] = new TextEncoder().encode(JSON.stringify(json, null, 2));
   for (const { detail, pdf, signatures } of items) {
     const base = fileBase(detail);

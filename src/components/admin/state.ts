@@ -1,3 +1,4 @@
+import { ApiError } from "../../lib/api";
 import type { Deal, Property } from "../../lib/properties";
 import type { DocKind, SignerRole } from "../../lib/documente";
 import type { DocStatus, DocSummary, RequestKind, RequestRow } from "../../lib/documente/api-types";
@@ -96,3 +97,8 @@ export function kindForRequest(kind: RequestKind, deal: Deal | undefined): DocKi
   if (kind === "vizionare") return "fisa_vizionare";
   return deal === "inchiriere" ? "rezervare_inchiriere" : "rezervare_vanzare";
 }
+
+/** `.catch` handler for deletes: a record that is already gone counts as deleted, so a retry can finish the job. */
+export const ignoreMissing = (e: unknown): void => {
+  if (!(e instanceof ApiError && e.status === 404)) throw e;
+};

@@ -2,15 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ApiError, deleteDocument, deleteRequest, patchRequest } from "../../lib/api";
+import { deleteDocument, deleteRequest, patchRequest } from "../../lib/api";
 import type { RequestRow } from "../../lib/documente/api-types";
 import { Confirm } from "./Confirm";
-import { REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL } from "./state";
+import { ignoreMissing, REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL } from "./state";
 import { BUTTON_DANGER, BUTTON_LINE, fmtDateTime } from "./ui";
-
-const ignoreMissing = (e: unknown) => {
-  if (!(e instanceof ApiError && e.status === 404)) throw e;
-};
 
 export function RequestList({ rows, onChange, fail }: { rows: RequestRow[]; onChange: () => void; fail: (e: unknown) => string }) {
   const [deleting, setDeleting] = useState<RequestRow | null>(null);

@@ -13,7 +13,7 @@ import {
 } from "../../lib/api";
 import { canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
 import { signerFieldsSchema } from "../../lib/documente/schema";
-import { saveBytes, toPdfInput } from "../../lib/pdf/input";
+import { saveBytes, TemplateVersionError, toPdfInput, VERSION_MESSAGE } from "../../lib/pdf/input";
 import { DocumentView } from "./DocumentView";
 import { SignatureCanvas, type SignatureValue } from "./SignatureCanvas";
 import { signatureOk } from "./signature";
@@ -75,6 +75,9 @@ export function SignFlow() {
         const info = await getSign(token);
         if (cancelled) return;
         const next = stateOfInfo(info);
+        if (next === "form" && info.templateVersion !== getTemplate(info.kind).version) {
+          return setScreen({ s: "terminal", kind: "invalid", message: VERSION_MESSAGE });
+        }
         setScreen(next === "form" ? { s: "form", info } : { s: next });
       } catch (e) {
         if (cancelled) return;
@@ -141,7 +144,7 @@ function Complete({ token }: { token: string }) {
       const pdf = await renderPdf(data, evidence, signatures);
       saveBytes("document-semnat.pdf", pdf, "application/pdf");
     } catch (e) {
-      setError(e instanceof ApiError ? describeError(e).message : "Nu am putut crea PDF-ul. Încearcă din nou.");
+      setError(e instanceof ApiError ? describeError(e).message : e instanceof TemplateVersionError ? e.message : "Nu am putut crea PDF-ul. Încearcă din nou.");
     } finally {
       setBusy(false);
     }

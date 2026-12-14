@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { ApiError } from "../../lib/api";
 import type { DocSummary, RequestRow } from "../../lib/documente/api-types";
 import {
   docBadges,
   filterDocs,
   filterRequests,
+  ignoreMissing,
   kindForRequest,
   matches,
   prefillDeal,
@@ -85,5 +87,14 @@ describe("property picker", () => {
     expect(kindForRequest("rezervare", "vanzare")).toBe("rezervare_vanzare");
     expect(kindForRequest("rezervare", "inchiriere")).toBe("rezervare_inchiriere");
     expect(kindForRequest("rezervare", undefined)).toBe("rezervare_vanzare");
+  });
+});
+
+describe("ignoreMissing", () => {
+  it("swallows a 404 and rethrows everything else", () => {
+    expect(() => ignoreMissing(new ApiError(404, "not_found", "x"))).not.toThrow();
+    const other = new ApiError(500, "internal", "x");
+    expect(() => ignoreMissing(other)).toThrow(other);
+    expect(() => ignoreMissing(new Error("net"))).toThrow("net");
   });
 });

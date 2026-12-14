@@ -5,13 +5,26 @@ import type { Evidence } from "./layout";
 export interface PdfSource {
   documentId: string;
   kind: DocKind;
+  templateVersion: string;
   deal: Record<string, string>;
   documentSha256: string | null;
   signers: { role: SignerRole; fields: Record<string, string>; signedAt: string | null; ip: string | null }[];
 }
 
+export const VERSION_MESSAGE =
+  "Documentul a fost creat cu o versiune veche a modelului și nu poate fi afișat corect. Creează un document nou.";
+
+/** The document was made with another template version than this site has: rendering it would show text nobody signed. */
+export class TemplateVersionError extends Error {
+  constructor() {
+    super(VERSION_MESSAGE);
+    this.name = "TemplateVersionError";
+  }
+}
+
 /** Template data and evidence section for `renderPdf`; a missing IP reads "necunoscut". */
 export function toPdfInput(d: PdfSource): { data: DocData; evidence: Evidence } {
+  if (d.templateVersion !== getTemplate(d.kind).version) throw new TemplateVersionError();
   return {
     data: {
       template: getTemplate(d.kind),

@@ -13,12 +13,15 @@ export function LinkCard({
   expiresAt,
   phone,
   propertyTitle,
+  download = false,
 }: {
   role: SignerRole;
   token: string;
   expiresAt: string;
   phone?: string;
   propertyTitle: string;
+  /** The signer already signed: the link only downloads the finished copy. */
+  download?: boolean;
 }) {
   const url = signerUrl(token);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
@@ -45,7 +48,7 @@ export function LinkCard({
       />
       <p className="text-muted mt-2 text-xs">Valabil până la {fmtDateTime(expiresAt)}.</p>
       <div className="mt-3 flex flex-wrap gap-3">
-        <a className={BUTTON} href={whatsappLink(phone, whatsappMessage(propertyTitle, url))} target="_blank" rel="noreferrer">
+        <a className={BUTTON} href={whatsappLink(phone, whatsappMessage(propertyTitle, url, download))} target="_blank" rel="noreferrer">
           Trimite pe WhatsApp
         </a>
         <button type="button" className={BUTTON_LINE} onClick={copy}>

@@ -10,5 +10,7 @@ export function whatsappLink(phone: string | undefined, text: string): string {
 
 export const signerUrl = (token: string): string => `${site.url}/semneaza/?t=${token}`;
 
-export const whatsappMessage = (propertyTitle: string, link: string): string =>
-  `Bună ziua! Documentul pentru ${propertyTitle} îl puteți completa și semna aici: ${link}`;
+export const whatsappMessage = (propertyTitle: string, link: string, download = false): string =>
+  download
+    ? `Bună ziua! Documentul semnat pentru ${propertyTitle} îl puteți descărca aici: ${link}`
+    : `Bună ziua! Documentul pentru ${propertyTitle} îl puteți completa și semna aici: ${link}`;

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { toPdfInput, type PdfSource } from "./input";
+import { TemplateVersionError, toPdfInput, type PdfSource } from "./input";
 
 const src: PdfSource = {
   documentId: "d1",
   kind: "rezervare_vanzare",
+  templateVersion: "rezervare_vanzare@1",
   deal: { pret: "100" },
   documentSha256: "abc",
   signers: [
@@ -29,5 +30,8 @@ describe("toPdfInput", () => {
     expect(data.deal).toEqual({ pret: "100" });
     expect(data.signers.client?.nume).toBe("Ana Pop");
     expect(data.signers.proprietar?.nume).toBe("Ion Rus");
+  });
+  it("refuses a document made with another template version", () => {
+    expect(() => toPdfInput({ ...src, templateVersion: "rezervare_vanzare@0" })).toThrow(TemplateVersionError);
   });
 });
