@@ -120,6 +120,9 @@ jobs:
       # fiecare fotografie și fiecare fișier CSS ar fi căutat la
       # `/website-vlad/...`, care nu mai există.
       - name: Build static
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
         run: npm run build
 
       - uses: actions/upload-pages-artifact@v3

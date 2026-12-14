@@ -1,0 +1,298 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ApiError,
+  apiAvailable,
+  base64ToBytes,
+  getSign,
+  getSignedDocument,
+  postSign,
+  type SignInfo,
+} from "../../lib/api";
+import { canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
+import { signerFieldsSchema } from "../../lib/documente/schema";
+import { saveBytes, TemplateVersionError, toPdfInput, VERSION_MESSAGE } from "../../lib/pdf/input";
+import { DocumentView } from "./DocumentView";
+import { SignatureCanvas, type SignatureValue } from "./SignatureCanvas";
+import { signatureOk } from "./signature";
+import {
+  describeError,
+  fieldErrors,
+  isTransient,
+  nextTransient,
+  signatureProblem,
+  stateOfInfo,
+  submitHint,
+  submitOutcome,
+  type Terminal,
+} from "./state";
+
+type Screen =
+  | { s: "loading" }
+  | { s: "unavailable" }
+  | { s: "terminal"; kind: Terminal; message: string }
+  | { s: "form"; info: SignInfo }
+  | { s: "waiting" }
+  | { s: "complete" }
+  | { s: "error"; message: string };
+
+const LABEL: Record<string, string> = {
+  nume: "Nume complet",
+  dataNasterii: "Data nașterii",
+  cetatenie: "Cetățenie",
+  domiciliu: "Domiciliu",
+  telefon: "Telefon",
+  email: "Email",
+  sursa: "Sursa (de unde ați auzit prima oară de proprietate)",
+};
+const AUTO = { nume: "name", telefon: "tel", email: "email", domiciliu: "street-address" };
+const INPUT = "border-line bg-paper text-ink mt-1 block w-full border px-3 py-3 text-base";
+const BUTTON = "bg-ink text-paper px-7 py-4 text-sm transition-opacity duration-300 hover:opacity-85 disabled:opacity-40";
+
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div role="status">
+      <h1 className="display-md text-ink">{title}</h1>
+      <div className="text-ink-soft mt-4 space-y-4">{children}</div>
+    </div>
+  );
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function SignFlow() {
+  const token = useSearchParams().get("t");
+  const [screen, setScreen] = useState<Screen>({ s: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!apiAvailable()) return setScreen({ s: "unavailable" });
+      if (!token) return setScreen({ s: "terminal", kind: "invalid", message: describeError(new ApiError(404, "link_invalid", "")).message });
+      try {
+        const info = await getSign(token);
+        if (cancelled) return;
+        const next = stateOfInfo(info);
+        if (next === "form" && info.templateVersion !== getTemplate(info.kind).version) {
+          return setScreen({ s: "terminal", kind: "invalid", message: VERSION_MESSAGE });
+        }
+        setScreen(next === "form" ? { s: "form", info } : { s: next });
+      } catch (e) {
+        if (cancelled) return;
+        const d = describeError(e);
+        setScreen(d.terminal ? { s: "terminal", kind: d.terminal, message: d.message } : { s: "error", message: d.message });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  switch (screen.s) {
+    case "loading":
+      return <p role="status">Se încarcă documentul…</p>;
+    case "unavailable":
+      return (
+        <Panel title="Indisponibil">
+          <p>Semnarea online nu este disponibilă momentan. Scrie-i lui Vlad.</p>
+        </Panel>
+      );
+    case "terminal": {
+      const title = { invalid: "Link invalid", expired: "Link expirat", cancelled: "Document anulat", signed: "Deja semnat" }[screen.kind];
+      return (
+        <Panel title={title}>
+          <p>{screen.message}</p>
+        </Panel>
+      );
+    }
+    case "error":
+      return (
+        <Panel title="Ceva n-a mers">
+          <p>{screen.message}</p>
+          <button type="button" className={BUTTON} onClick={() => window.location.reload()}>
+            Reîncarcă pagina
+          </button>
+        </Panel>
+      );
+    case "waiting":
+      return (
+        <Panel title="Semnat">
+          <p>Mulțumim! Documentul e complet după ce semnează și cealaltă parte.</p>
+        </Panel>
+      );
+    case "complete":
+      return <Complete token={token!} />;
+    case "form":
+      return <Form token={token!} info={screen.info} onDone={setScreen} />;
+  }
+}
+
+function Complete({ token }: { token: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const download = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const doc = await getSignedDocument(token);
+      const { renderPdf } = await import("../../lib/pdf/render");
+      const signatures = Object.fromEntries(Object.entries(doc.signatures).map(([r, b64]) => [r, base64ToBytes(b64)]));
+      const { data, evidence } = toPdfInput(doc);
+      const pdf = await renderPdf(data, evidence, signatures);
+      saveBytes("document-semnat.pdf", pdf, "application/pdf");
+    } catch (e) {
+      setError(e instanceof ApiError ? describeError(e).message : e instanceof TemplateVersionError ? e.message : "Nu am putut crea PDF-ul. Încearcă din nou.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title="Document complet">
+      <p>Ambele părți au semnat. Poți descărca documentul semnat.</p>
+      <button type="button" className={BUTTON} onClick={download} disabled={busy}>
+        {busy ? "Se pregătește…" : "Descarcă documentul semnat"}
+      </button>
+      {error && <p className="text-bronze" role="alert">{error}</p>}
+    </Panel>
+  );
+}
+
+function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: (s: Screen) => void }) {
+  const template = useMemo(() => getTemplate(info.kind), [info.kind]);
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(template.signerKeys.map((k) => [k, info.fields[k] ?? ""])),
+  );
+  const [consent, setConsent] = useState(false);
+  const [sig, setSig] = useState<SignatureValue>({ png: null, points: 0 });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const inflight = useRef(false);
+  // An earlier POST failed transiently (network/5xx): a later 409 deja_semnat then means that one was stored.
+  const transient = useRef(false);
+
+  // `sursa` is optional and the schema rejects an empty string, so an empty one is left out.
+  const payload = Object.fromEntries(Object.entries(values).filter(([k, v]) => k !== "sursa" || v.trim() !== ""));
+  const parsed = signerFieldsSchema(info.kind).safeParse(payload);
+  const data: DocData = {
+    template,
+    deal: info.deal,
+    signers: { [info.role]: (parsed.success ? parsed.data : values) as unknown as SignerFields },
+  };
+  const errors = parsed.success ? {} : fieldErrors(parsed.error.issues);
+  const sigProblem = signatureProblem(sig.points, sig.png);
+  const firstBad = template.signerKeys.find((k) => errors[k]);
+  const hint = submitHint({ invalidField: firstBad ? LABEL[firstBad] : null, consent, points: sig.points, png: sig.png });
+  const ready = parsed.success && consent && signatureOk(sig.points, sig.png) && !busy;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!parsed.success || !sig.png || !ready || inflight.current) return;
+    inflight.current = true;
+    let earlier = transient.current; // an earlier POST failed transiently
+    setBusy(true);
+    setError(null);
+    try {
+      const textSha256 = await sha256Hex(canonicalText(data, info.role));
+      const body = { fields: parsed.data as Record<string, string>, consent: true as const, signaturePng: sig.png, points: sig.points, textSha256 };
+      let complete = false;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          complete = (await postSign(token, body)).complete;
+          break;
+        } catch (e) {
+          if (!isTransient(e)) throw e;
+          earlier = true;
+          if (attempt > 0) throw e;
+          await sleep(1500);
+        }
+      }
+      onDone({ s: complete ? "complete" : "waiting" });
+    } catch (err) {
+      const o = submitOutcome(err, earlier);
+      transient.current = nextTransient(earlier, err); // a 4xx means nothing of ours was stored
+      if (o.kind === "success") {
+        const complete = await getSign(token).then((i) => i.complete, () => false);
+        onDone({ s: complete ? "complete" : "waiting" });
+      } else if (o.kind === "terminal") onDone({ s: "terminal", kind: o.terminal, message: o.message });
+      else setError(o.message);
+    } finally {
+      inflight.current = false;
+      setBusy(false);
+    }
+  };
+
+  const consentText =
+    info.kind === "fisa_vizionare"
+      ? "Am luat la cunoștință și sunt de acord cu prelucrarea datelor mele cu caracter personal, conform textului de mai sus (GDPR)."
+      : "Am citit și sunt de acord cu termenii.";
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-8">
+      <div>
+        <p className="eyebrow text-muted">Semnare document</p>
+        <h1 className="display-md text-ink mt-3">{template.title}</h1>
+        <p className="text-ink-soft mt-3">Completează datele tale, citește documentul și semnează cu degetul.</p>
+      </div>
+
+      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+        {template.signerKeys.map((k) => {
+          const msg = touched[k] ? errors[k] : undefined;
+          return (
+            <label key={k} className={`text-ink-soft text-sm ${k === "domiciliu" || k === "sursa" ? "sm:col-span-2" : ""}`}>
+              {LABEL[k]}
+              {k === "sursa" ? " (opțional)" : ""}
+              <input
+                className={`${INPUT} ${msg ? "border-bronze" : ""}`}
+                type={k === "dataNasterii" ? "date" : k === "email" ? "email" : k === "telefon" ? "tel" : "text"}
+                autoComplete={(AUTO as Record<string, string>)[k] ?? "off"}
+                required={k !== "sursa"}
+                aria-invalid={msg ? true : undefined}
+                aria-describedby={msg ? `err-${k}` : undefined}
+                value={values[k]}
+                onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}
+                onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
+              />
+              {msg && (
+                <span id={`err-${k}`} className="text-bronze mt-1 block text-sm">
+                  {msg}
+                </span>
+              )}
+            </label>
+          );
+        })}
+      </fieldset>
+
+      <DocumentView data={data} role={info.role} />
+
+      <label className="text-ink flex items-start gap-3 text-sm">
+        <input type="checkbox" className="mt-1 size-5 shrink-0" checked={consent} disabled={busy} onChange={(e) => setConsent(e.target.checked)} />
+        {consentText}
+      </label>
+
+      <div>
+        <p className="text-ink-soft mb-2 text-sm">Semnătura ta (desenează cu degetul sau cu mouse-ul)</p>
+        <SignatureCanvas onChange={setSig} disabled={busy} />
+        {sigProblem && (
+          <p className="text-bronze mt-2 text-sm" role="alert">
+            {sigProblem}
+          </p>
+        )}
+      </div>
+
+      {error && (
+        <p className="text-bronze" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className={BUTTON} disabled={!ready}>
+        {busy ? "Se trimite…" : "Semnează"}
+      </button>
+      {!busy && hint && <p className="text-muted -mt-4 text-sm">{hint}</p>}
+    </form>
+  );
+}

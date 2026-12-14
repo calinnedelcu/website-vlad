@@ -10,21 +10,27 @@
     "media": "node scripts/fetch-media.mjs && node scripts/photo-twins.mjs && node scripts/build-og.mjs",
     "geo": "node scripts/fetch-geo.mjs",
     "sync": "node scripts/sync-properties.mjs",
-    "check:map": "node scripts/check-map.mjs"
+    "check:map": "node scripts/check-map.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "fflate": "^0.8.4",
     "next": "16.2.12",
+    "pdf-lib": "^1.17.1",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

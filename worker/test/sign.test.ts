@@ -1,0 +1,465 @@
+import { env } from "cloudflare:workers";
+import { beforeAll, describe, expect, it } from "vitest";
+import { canonicalText, sha256Hex } from "../../src/lib/documente/canonical";
+import { getTemplate } from "../../src/lib/documente";
+import type { DocDetail } from "../../src/lib/documente/api-types";
+import worker from "../src/index";
+
+const PASSWORD = "test-password-not-a-real-one-0123456789";
+let testEnv: typeof env;
+let adminToken: string;
+
+const call = (path: string, init: RequestInit = {}) => {
+  const headers = new Headers(init.headers);
+  headers.set("CF-Connecting-IP", "192.0.2.77");
+  headers.set("User-Agent", "vitest-signer");
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  return worker.fetch(new Request(`https://api.test${path}`, { ...init, headers }), testEnv);
+};
+const admin = (method: string, path: string, body?: unknown) =>
+  call(path, {
+    method,
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+beforeAll(async () => {
+  testEnv = { ...env, ADMIN_PASSWORD_SHA256: await sha256Hex(PASSWORD) };
+  const res = await call("/admin/login", { method: "POST", body: JSON.stringify({ password: PASSWORD }) });
+  adminToken = ((await res.json()) as { token: string }).token;
+});
+
+const person = (nume: string, extra: Record<string, string> = {}) => ({
+  nume,
+  dataNasterii: "1980-05-01",
+  cetatenie: "română",
+  domiciliu: "Str. Florilor 3, Timișoara",
+  telefon: "+40 733 000 111",
+  email: "x@example.com",
+  ...extra,
+});
+const deal = { pret: "100000 EUR" };
+
+type Created = { id: string; links: { role: string; token: string }[] };
+async function createSale(): Promise<{ id: string; tokens: Record<string, string> }> {
+  const res = await admin("POST", "/admin/documents", {
+    kind: "rezervare_vanzare",
+    propertyTitle: "Apartament",
+    deal,
+  });
+  const b = (await res.json()) as Created;
+  return { id: b.id, tokens: Object.fromEntries(b.links.map((l) => [l.role, l.token])) };
+}
+
+const png = (bytes = 2000) => {
+  const a = new Uint8Array(bytes);
+  a.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  let bin = "";
+  for (const b of a) bin += String.fromCharCode(b);
+  return btoa(bin);
+};
+
+async function hashFor(role: "client" | "proprietar", fields: Record<string, string>, d = deal) {
+  const template = getTemplate("rezervare_vanzare");
+  return sha256Hex(canonicalText({ template, deal: d, signers: { [role]: fields } as never }, role));
+}
+
+async function sign(
+  token: string,
+  role: "client" | "proprietar",
+  fields: Record<string, string>,
+  over: Record<string, unknown> = {},
+) {
+  return call(`/sign/${token}`, {
+    method: "POST",
+    body: JSON.stringify({
+      fields,
+      consent: true,
+      signaturePng: png(),
+      points: 40,
+      textSha256: await hashFor(role, fields),
+      ...over,
+    }),
+  });
+}
+const code = async (res: Response) => ((await res.json()) as { error: string }).error;
+const detail = async (id: string) => (await (await admin("GET", `/admin/documents/${id}`)).json()) as DocDetail;
+
+describe("GET /sign/:token", () => {
+  it("returns the signer's view and logs link_opened", async () => {
+    const { id, tokens } = await createSale();
+    const res = await call(`/sign/${tokens.client}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      role: "client",
+      kind: "rezervare_vanzare",
+      templateVersion: "rezervare_vanzare@1",
+      deal,
+      fields: {},
+      otherSigned: false,
+      complete: false,
+      signed: false,
+    });
+    expect((await detail(id)).events.map((e) => e.type)).toContain("link_opened");
+  });
+
+  it("404 link_invalid for an unknown token", async () => {
+    const res = await call(`/sign/${"A".repeat(43)}`);
+    expect(res.status).toBe(404);
+    expect(await code(res)).toBe("link_invalid");
+  });
+
+  it("410 link_expirat after expiry, on GET and POST", async () => {
+    const { id, tokens } = await createSale();
+    await env.DB.prepare("UPDATE signers SET expires_at = '2000-01-01T00:00:00.000Z' WHERE document_id = ?").bind(id).run();
+    const g = await call(`/sign/${tokens.client}`);
+    expect(g.status).toBe(410);
+    expect(await code(g)).toBe("link_expirat");
+    const p = await sign(tokens.client, "client", person("Ion Popescu"));
+    expect(p.status).toBe(410);
+    expect(await code(p)).toBe("link_expirat");
+  });
+
+  it("410 document_anulat after cancel, on GET and POST", async () => {
+    const { id, tokens } = await createSale();
+    expect((await admin("POST", `/admin/documents/${id}/cancel`)).status).toBe(200);
+    const g = await call(`/sign/${tokens.client}`);
+    expect(g.status).toBe(410);
+    expect(await code(g)).toBe("document_anulat");
+    const p = await sign(tokens.client, "client", person("Ion Popescu"));
+    expect(p.status).toBe(410);
+    expect(await code(p)).toBe("document_anulat");
+    expect((await detail(id)).signers.every((s) => s.state === "unused")).toBe(true);
+  });
+});
+
+describe("POST /sign/:token", () => {
+  it("client then owner: status partial then semnat, hashes and R2 objects stored", async () => {
+    const { id, tokens } = await createSale();
+    const client = person("Ion Popescu");
+    const owner = person("Maria Ionescu");
+
+    const r1 = await sign(tokens.client, "client", client);
+    expect(r1.status).toBe(201);
+    let d = await detail(id);
+    expect(d.status).toBe("partial");
+    expect(d.documentSha256).toBeNull();
+    const c = d.signers.find((s) => s.role === "client")!;
+    expect(c.state).toBe("signed");
+    expect(c.textSha256).toBe(await hashFor("client", client));
+    expect(c.ip).toBe("192.0.2.77");
+    expect(c.userAgent).toBe("vitest-signer");
+    expect(c.consentAt).toBeTruthy();
+    expect(c.signatureKey).toMatch(new RegExp(`^signatures/${id}/client[.-]`));
+    expect(await env.FILES.head(c.signatureKey!)).not.toBeNull();
+
+    const view = (await (await call(`/sign/${tokens.proprietar}`)).json()) as { otherSigned: boolean };
+    expect(view.otherSigned).toBe(true);
+    expect((await call(`/sign/${tokens.proprietar}/document`)).status).toBe(409);
+
+    const r2 = await sign(tokens.proprietar, "proprietar", owner);
+    expect(r2.status).toBe(201);
+    d = await detail(id);
+    expect(d.status).toBe("semnat");
+    const template = getTemplate("rezervare_vanzare");
+    expect(d.documentSha256).toBe(
+      await sha256Hex(canonicalText({ template, deal, signers: { client, proprietar: owner } })),
+    );
+    expect(d.events.filter((e) => e.type === "signed")).toHaveLength(2);
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(2);
+  });
+
+  it("serves /document once complete, to either signer", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
+    for (const t of [tokens.client, tokens.proprietar]) {
+      const res = await call(`/sign/${t}/document`);
+      expect(res.status).toBe(200);
+      const b = (await res.json()) as {
+        documentId: string;
+        kind: string;
+        templateVersion: string;
+        deal: unknown;
+        documentSha256: string;
+        signers: { role: string; fields: { nume: string }; signedAt: string; ip: string; telefon: string }[];
+        signatures: Record<string, string>;
+      };
+      expect(b.documentId).toBe(id);
+      expect(b.kind).toBe("rezervare_vanzare");
+      expect(b.documentSha256).toHaveLength(64);
+      expect(b.signers.map((s) => s.role).sort()).toEqual(["client", "proprietar"]);
+      expect(b.signers[0].telefon).toBe("+40 733 000 111");
+      expect(b.signers[0].ip).toBe("192.0.2.77");
+      expect(b.signatures.client).toBe(png());
+      expect(b.signatures.proprietar).toBe(png());
+    }
+    const again = (await (await call(`/sign/${tokens.client}`)).json()) as { complete: boolean; signed: boolean };
+    expect(again).toMatchObject({ complete: true, signed: true });
+  });
+
+  it("/document returns exact PNG bytes for every length mod 3", async () => {
+    const { tokens } = await createSale();
+    const c = person("Ion Popescu");
+    const o = person("Maria Ionescu");
+    await sign(tokens.client, "client", c, { signaturePng: png(2001) });
+    await sign(tokens.proprietar, "proprietar", o, { signaturePng: png(2002) });
+    const b = (await (await call(`/sign/${tokens.client}/document`)).json()) as { signatures: Record<string, string> };
+    expect(b.signatures.client).toBe(png(2001));
+    expect(b.signatures.proprietar).toBe(png(2002));
+  });
+
+  it("/document honours expiry", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
+    await env.DB.prepare("UPDATE signers SET expires_at = '2000-01-01T00:00:00.000Z' WHERE document_id = ?").bind(id).run();
+    expect((await call(`/sign/${tokens.client}/document`)).status).toBe(410);
+  });
+
+  it("two parallel POSTs for one token: exactly one 201, one 409 deja_semnat, one R2 object", async () => {
+    const { id, tokens } = await createSale();
+    const fields = person("Ion Popescu");
+    const [a, b] = await Promise.all([
+      sign(tokens.client, "client", fields),
+      sign(tokens.client, "client", fields),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect(await code(a.status === 409 ? a : b)).toBe("deja_semnat");
+    const d = await detail(id);
+    expect(d.events.filter((e) => e.type === "signed")).toHaveLength(1);
+    const objects = (await env.FILES.list({ prefix: `signatures/${id}/` })).objects;
+    expect(objects).toHaveLength(1);
+    expect(objects[0].key).toBe(d.signers.find((s) => s.role === "client")!.signatureKey);
+  });
+
+  it("a second POST after signing is 409 deja_semnat", async () => {
+    const { tokens } = await createSale();
+    const f = person("Ion Popescu");
+    expect((await sign(tokens.client, "client", f)).status).toBe(201);
+    const res = await sign(tokens.client, "client", f);
+    expect(res.status).toBe(409);
+    expect(await code(res)).toBe("deja_semnat");
+  });
+
+  it("both signers at once: document ends semnat with its hash", async () => {
+    const { id, tokens } = await createSale();
+    const [a, b] = await Promise.all([
+      sign(tokens.client, "client", person("Ion Popescu")),
+      sign(tokens.proprietar, "proprietar", person("Maria Ionescu")),
+    ]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    const d = await detail(id);
+    expect(d.status).toBe("semnat");
+    expect(d.documentSha256).toHaveLength(64);
+  });
+
+  it("refuses an empty signature (points < 20) with 400 semnatura_goala", async () => {
+    const { id, tokens } = await createSale();
+    const res = await sign(tokens.client, "client", person("Ion Popescu"), { points: 3 });
+    expect(res.status).toBe(400);
+    expect(await code(res)).toBe("semnatura_goala");
+    expect((await detail(id)).status).toBe("trimis");
+  });
+
+  it("413 for a PNG over 300 KB", async () => {
+    const { tokens } = await createSale();
+    const res = await sign(tokens.client, "client", person("Ion Popescu"), { signaturePng: png(300 * 1024 + 1) });
+    expect(res.status).toBe(413);
+  });
+
+  it("accepts a 300 KB PNG sent as a data URL", async () => {
+    const { tokens } = await createSale();
+    const res = await sign(tokens.client, "client", person("Ion Popescu"), {
+      signaturePng: `data:image/png;base64,${png(300 * 1024)}`,
+    });
+    expect(res.status).toBe(201);
+  });
+
+  it("400 invalid for a non-PNG, missing consent or bad fields", async () => {
+    const { tokens } = await createSale();
+    const f = person("Ion Popescu");
+    expect((await sign(tokens.client, "client", f, { signaturePng: btoa("not a png at all") })).status).toBe(400);
+    expect((await sign(tokens.client, "client", f, { consent: false })).status).toBe(400);
+    expect((await sign(tokens.client, "client", { ...f, nume: "" })).status).toBe(400);
+    expect((await sign(tokens.client, "client", { ...f, sursa: "" })).status).toBe(400);
+  });
+
+  it("409 text_diferit when the hash does not match the fields", async () => {
+    const { id, tokens } = await createSale();
+    const res = await sign(tokens.client, "client", person("Ion Popescu"), { textSha256: "0".repeat(64) });
+    expect(res.status).toBe(409);
+    expect(await code(res)).toBe("text_diferit");
+    expect((await detail(id)).status).toBe("trimis");
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+  });
+
+  it("cedilla and comma-below names give the same hash and are stored as comma-below", async () => {
+    const a = await createSale();
+    const b = await createSale();
+    const cedilla = person("Ştefan Ţurcanu");
+    const comma = person("Ștefan Țurcanu");
+    const ra = await sign(a.tokens.client, "client", cedilla, { textSha256: await hashFor("client", cedilla) });
+    expect(ra.status).toBe(201);
+    expect((await sign(b.tokens.client, "client", comma)).status).toBe(201);
+    const da = (await detail(a.id)).signers.find((s) => s.role === "client")!;
+    const db = (await detail(b.id)).signers.find((s) => s.role === "client")!;
+    expect(da.textSha256).toBe(db.textSha256);
+    expect(da.fields.nume).toBe("Ștefan Țurcanu");
+  });
+});
+
+describe("self-healing and failure paths", () => {
+  it("/document computes and stores a missing document_sha256 of a semnat document", async () => {
+    const { id, tokens } = await createSale();
+    const client = person("Ion Popescu");
+    const owner = person("Maria Ionescu");
+    await sign(tokens.client, "client", client);
+    await sign(tokens.proprietar, "proprietar", owner);
+    const expected = (await detail(id)).documentSha256;
+    await env.DB.prepare("UPDATE documents SET document_sha256 = NULL WHERE id = ?").bind(id).run();
+
+    const res = await call(`/sign/${tokens.client}/document`);
+    expect(((await res.json()) as { documentSha256: string }).documentSha256).toBe(expected);
+    const row = await env.DB.prepare("SELECT document_sha256 FROM documents WHERE id = ?").bind(id).first();
+    expect(row).toEqual({ document_sha256: expected });
+  });
+
+  it("admin detail heals a missing document_sha256 too", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
+    const expected = (await detail(id)).documentSha256;
+    await env.DB.prepare("UPDATE documents SET document_sha256 = NULL WHERE id = ?").bind(id).run();
+    expect((await detail(id)).documentSha256).toBe(expected);
+  });
+
+  it("keeps the R2 object when the batch committed but the call threw", async () => {
+    const { id, tokens } = await createSale();
+    const real = env.DB;
+    const flaky = new Proxy(real, {
+      get(t, prop) {
+        if (prop === "batch") {
+          return async (stmts: D1PreparedStatement[]) => {
+            await t.batch(stmts);
+            throw new Error("response lost");
+          };
+        }
+        const v = Reflect.get(t, prop) as unknown;
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const f = person("Ion Popescu");
+    const body = JSON.stringify({ fields: f, consent: true, signaturePng: png(), points: 40, textSha256: await hashFor("client", f) });
+    const res = await worker.fetch(
+      new Request(`https://api.test/sign/${tokens.client}`, { method: "POST", body, headers: { "Content-Type": "application/json" } }),
+      { ...testEnv, DB: flaky as D1Database },
+    );
+    expect(res.status).toBe(500);
+    const s = (await detail(id)).signers.find((x) => x.role === "client")!;
+    expect(s.state).toBe("signed");
+    expect(await env.FILES.head(s.signatureKey!)).not.toBeNull();
+  });
+});
+
+describe("regenerating the link of a signed signer (download link for the copy)", () => {
+  const regen = (id: string, role: string) => admin("POST", `/admin/documents/${id}/signers/${role}/regenerate`);
+
+  it("on a semnat document: new link only downloads, signing state is untouched", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
+    await env.DB.prepare("UPDATE signers SET expires_at = '2000-01-01T00:00:00.000Z' WHERE document_id = ?").bind(id).run();
+    expect((await call(`/sign/${tokens.client}/document`)).status).toBe(410);
+    const before = await detail(id);
+    const row = async (sql: string) => (await env.DB.prepare(sql).bind(id).all()).results;
+    const signersBefore = await row("SELECT id, state, signed_at, signature_key, consent_at, text_sha256, fields FROM signers WHERE document_id = ? ORDER BY id");
+
+    const res = await regen(id, "client");
+    expect(res.status).toBe(200);
+    const b = (await res.json()) as { token: string };
+
+    const after = await detail(id);
+    expect(after.status).toBe("semnat");
+    expect(after.documentSha256).toBe(before.documentSha256);
+    expect(await row("SELECT id, state, signed_at, signature_key, consent_at, text_sha256, fields FROM signers WHERE document_id = ? ORDER BY id")).toEqual(signersBefore);
+    expect((await call(`/sign/${b.token}`, { method: "POST", body: "{}" })).status).toBe(409);
+    expect((await call(`/sign/${b.token}/document`)).status).toBe(200);
+    expect((await call(`/sign/${tokens.client}/document`)).status).toBe(404);
+  });
+
+  it("409 for a signed signer while the document is partial", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    expect((await detail(id)).status).toBe("partial");
+    expect((await regen(id, "client")).status).toBe(409);
+  });
+
+  it("409 for a signed signer of a cancelled document", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await env.DB.prepare("UPDATE documents SET status = 'anulat' WHERE id = ?").bind(id).run();
+    expect((await regen(id, "client")).status).toBe(409);
+  });
+});
+
+describe("template version guard", () => {
+  const stale = (id: string) =>
+    env.DB.prepare("UPDATE documents SET template_version = 'rezervare_vanzare@0', document_sha256 = NULL WHERE id = ?")
+      .bind(id)
+      .run();
+
+  it("POST /sign refuses with 409 versiune", async () => {
+    const { id, tokens } = await createSale();
+    await stale(id);
+    const res = await sign(tokens.client, "client", person("Ion Popescu"));
+    expect(res.status).toBe(409);
+    expect(await code(res)).toBe("versiune");
+    expect((await detail(id)).status).toBe("trimis");
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+  });
+
+  it("does not compute or persist a hash for a document of another template version", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
+    await stale(id);
+    expect((await detail(id)).documentSha256).toBeNull();
+    expect((await call(`/sign/${tokens.client}/document`)).status).toBe(409);
+    expect(await env.DB.prepare("SELECT document_sha256 FROM documents WHERE id = ?").bind(id).first()).toEqual({
+      document_sha256: null,
+    });
+  });
+});
+
+describe("a revoked link cannot sign", () => {
+  it("the sign UPDATE is pinned to the token hash", async () => {
+    const { id, tokens } = await createSale();
+    const real = env.DB;
+    let revoked = false;
+    const racing = new Proxy(real, {
+      get(t, prop) {
+        if (prop === "batch") {
+          return async (stmts: D1PreparedStatement[]) => {
+            if (!revoked) {
+              revoked = true;
+              await t.prepare("UPDATE signers SET token_hash = 'revoked' WHERE document_id = ? AND role = 'client'").bind(id).run();
+            }
+            return t.batch(stmts);
+          };
+        }
+        const v = Reflect.get(t, prop) as unknown;
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const f = person("Ion Popescu");
+    const body = JSON.stringify({ fields: f, consent: true, signaturePng: png(), points: 40, textSha256: await hashFor("client", f) });
+    const res = await worker.fetch(
+      new Request(`https://api.test/sign/${tokens.client}`, { method: "POST", body, headers: { "Content-Type": "application/json" } }),
+      { ...testEnv, DB: racing as D1Database },
+    );
+    expect(res.status).toBe(404);
+    expect((await detail(id)).signers.find((s) => s.role === "client")!.state).toBe("unused");
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+  });
+});

@@ -8,6 +8,7 @@ import { Reveal } from "@/components/Reveal";
 import { SplitReveal } from "@/components/SplitReveal";
 import { PropertyCard } from "@/components/PropertyCard";
 import { PropertyStickyBar } from "@/components/PropertyStickyBar";
+import { RequestForm } from "@/components/RequestForm";
 import { Morph } from "@/components/Morph";
 import { morphName } from "@/lib/morph";
 import {
@@ -21,6 +22,7 @@ import {
   statusLabel,
   type Property,
 } from "@/lib/properties";
+import { apiAvailable } from "@/lib/api";
 import { unprefixed } from "@/lib/asset";
 import { site } from "@/lib/site";
 import { openGraphBase } from "@/lib/metadata";
@@ -185,6 +187,10 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
                     >
                       {site.contact.phone}
                     </a>
+                    {/* Doar la proprietăți disponibile și când site-ul are API: altfel butonul nu există. */}
+                    {property.status === "disponibil" && apiAvailable() && (
+                      <RequestForm slug={property.slug} title={property.title} />
+                    )}
                   </div>
                   <p className="text-muted mt-4 text-xs">
                     {property.exclusive ? "Proprietate în exclusivitate. " : ""}Comision 0% pentru

@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Ieșirea wrangler (dev local și dry-run) din worker/.
+    "worker/.wrangler/**",
+    "worker/dist-dryrun/**",
   ]),
 ]);
 

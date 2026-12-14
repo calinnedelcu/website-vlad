@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import { dealFieldsSchema, requestInputSchema, signerFieldsSchema } from "./schema";
+
+const client = {
+  nume: "Ion Popescu",
+  dataNasterii: "1990-05-17",
+  cetatenie: "română",
+  domiciliu: "București, Str. Exemplu 1",
+  telefon: "+40 722 123 456",
+  email: "ion@example.com",
+};
+
+const request = {
+  kind: "vizionare",
+  propertySlug: "apartament-2-camere",
+  propertyTitle: "Apartament 2 camere",
+  nume: "Ion Popescu",
+  telefon: "0722123456",
+  email: "ion@example.com",
+  consent: true,
+  turnstileToken: "tok",
+  website: "",
+};
+
+function yearsAgo(n: number, dayOffset = 0): string {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() - n);
+  d.setUTCDate(d.getUTCDate() + dayOffset);
+  return d.toISOString().slice(0, 10);
+}
+
+describe("signerFieldsSchema", () => {
+  it("accepts a valid client", () => {
+    expect(signerFieldsSchema("rezervare_vanzare").safeParse(client).success).toBe(true);
+  });
+
+  it("rejects age 17 and accepts exactly 18", () => {
+    const s = signerFieldsSchema("rezervare_vanzare");
+    expect(s.safeParse({ ...client, dataNasterii: yearsAgo(17) }).success).toBe(false);
+    expect(s.safeParse({ ...client, dataNasterii: yearsAgo(18) }).success).toBe(true);
+    expect(s.safeParse({ ...client, dataNasterii: yearsAgo(18, 1) }).success).toBe(false);
+    expect(s.safeParse({ ...client, dataNasterii: yearsAgo(111) }).success).toBe(false);
+  });
+
+  it("rejects impossible dates and bad formats", () => {
+    const s = signerFieldsSchema("rezervare_vanzare");
+    expect(s.safeParse({ ...client, dataNasterii: "1990-02-31" }).success).toBe(false);
+    expect(s.safeParse({ ...client, dataNasterii: "17/05/1990" }).success).toBe(false);
+  });
+
+  it("normalizes cedilla to comma-below", () => {
+    const r = signerFieldsSchema("rezervare_vanzare").parse({ ...client, nume: "Ştefan Ţurcanu" });
+    expect(r.nume).toBe("Ștefan Țurcanu");
+  });
+
+  it("accepts only phone numbers that can exist", () => {
+    const ok = (telefon: string) => signerFieldsSchema("rezervare_vanzare").safeParse({ ...client, telefon }).success;
+    for (const t of [
+      "0722 123 456",
+      "0722123456",
+      "0712.345.678",
+      "0722-123-456",
+      "+40 722 123 456",
+      "0040722123456",
+      "+40 (0)722 123 456",
+      "021 123 4567",
+      "0364 123 456",
+      "+49 30 1234567",
+      "+1 212 555 0199",
+    ])
+      expect(ok(t), t).toBe(true);
+    for (const t of [
+      "123456789",
+      "0000000000",
+      "0722 123 45",
+      "07221234567",
+      "0612345678",
+      "0702123456",
+      "+40 722 123",
+      "+40 612 345 678",
+      "+0722123456",
+      "+49 123",
+      "07221234a6",
+    ])
+      expect(ok(t), t).toBe(false);
+  });
+
+  it("validates phone, email and name length", () => {
+    const s = signerFieldsSchema("rezervare_vanzare");
+    expect(s.safeParse({ ...client, telefon: "12345" }).success).toBe(false);
+    expect(s.safeParse({ ...client, telefon: "07221234a6" }).success).toBe(false);
+    expect(s.safeParse({ ...client, email: "nu-este-email" }).success).toBe(false);
+    expect(s.safeParse({ ...client, nume: "Io" }).success).toBe(false);
+    expect(s.safeParse({ ...client, nume: "a".repeat(121) }).success).toBe(false);
+    expect(s.safeParse({ ...client, domiciliu: "a".repeat(301) }).success).toBe(false);
+  });
+
+  it("requires only the kind's keys and rejects unknown ones", () => {
+    const viz = signerFieldsSchema("fisa_vizionare");
+    const { cetatenie, domiciliu, ...minimal } = client;
+    void cetatenie;
+    void domiciliu;
+    expect(viz.safeParse(minimal).success).toBe(true);
+    expect(viz.safeParse({ ...minimal, sursa: "Facebook" }).success).toBe(true);
+    expect(viz.safeParse({ ...minimal, cnp: "1" }).success).toBe(false);
+    expect(signerFieldsSchema("rezervare_vanzare").safeParse(minimal).success).toBe(false);
+    expect(signerFieldsSchema("rezervare_vanzare").safeParse({ ...client, sursa: "x" }).success).toBe(false);
+  });
+});
+
+describe("dealFieldsSchema", () => {
+  it("accepts the kind's keys and strips spaces from iban", () => {
+    const r = dealFieldsSchema("rezervare_vanzare").parse({
+      adresa: "Str. Exemplu 1",
+      pret: "100000",
+      iban: "RO49 AAAA 1B31 0075 9384 0000",
+    });
+    expect(r.iban).toBe("RO49AAAA1B31007593840000");
+  });
+
+  it("rejects a bad iban", () => {
+    expect(dealFieldsSchema("rezervare_vanzare").safeParse({ iban: "RO49 AAAA" }).success).toBe(false);
+  });
+
+  it("rejects keys that belong to another kind and long values", () => {
+    expect(dealFieldsSchema("fisa_vizionare").safeParse({ adresa: "x" }).success).toBe(true);
+    expect(dealFieldsSchema("fisa_vizionare").safeParse({ pret: "1" }).success).toBe(false);
+    expect(dealFieldsSchema("rezervare_inchiriere").safeParse({ chirie: "1" }).success).toBe(true);
+    expect(dealFieldsSchema("rezervare_vanzare").safeParse({ adresa: "a".repeat(301) }).success).toBe(false);
+  });
+
+  it("normalizes text", () => {
+    expect(dealFieldsSchema("rezervare_vanzare").parse({ banca: "Banca Ţiriac" }).banca).toBe("Banca Țiriac");
+  });
+});
+
+describe("requestInputSchema", () => {
+  it("accepts a valid request", () => {
+    expect(requestInputSchema.safeParse(request).success).toBe(true);
+    expect(requestInputSchema.safeParse({ ...request, kind: "rezervare", mesaj: "Salut" }).success).toBe(true);
+  });
+
+  it("rejects a filled honeypot", () => {
+    expect(requestInputSchema.safeParse({ ...request, website: "http://spam" }).success).toBe(false);
+  });
+
+  it("rejects consent false or missing", () => {
+    expect(requestInputSchema.safeParse({ ...request, consent: false }).success).toBe(false);
+    const { consent, ...rest } = request;
+    void consent;
+    expect(requestInputSchema.safeParse(rest).success).toBe(false);
+  });
+
+  it("rejects a long message, bad kind and empty turnstile token", () => {
+    expect(requestInputSchema.safeParse({ ...request, mesaj: "a".repeat(1001) }).success).toBe(false);
+    expect(requestInputSchema.safeParse({ ...request, kind: "altceva" }).success).toBe(false);
+    expect(requestInputSchema.safeParse({ ...request, turnstileToken: "" }).success).toBe(false);
+  });
+
+  it("normalizes names", () => {
+    expect(requestInputSchema.parse({ ...request, nume: "Ştefan Popa" }).nume).toBe("Ștefan Popa");
+  });
+});
