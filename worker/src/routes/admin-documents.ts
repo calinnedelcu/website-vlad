@@ -211,10 +211,17 @@ export async function cancelDocument(env: Env, id: string): Promise<Response> {
   if (status === "semnat") throw new HttpError(409, "semnat", "Documentul este deja semnat și nu poate fi anulat.");
   if (status === "anulat") throw new HttpError(409, "anulat", "Documentul este deja anulat.");
   const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare("UPDATE documents SET status = 'anulat', cancelled_at = ?2 WHERE id = ?1").bind(id, now),
-    env.DB.prepare("INSERT INTO events (document_id, type, at) VALUES (?1, 'cancelled', ?2)").bind(id, now),
+  // Conditional update: a signer completing the document between the read above and here must win.
+  const [res] = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE documents SET status = 'anulat', cancelled_at = ?2 WHERE id = ?1 AND status IN ('trimis', 'partial')",
+    ).bind(id, now),
+    env.DB.prepare(
+      `INSERT INTO events (document_id, type, at)
+       SELECT id, 'cancelled', ?2 FROM documents WHERE id = ?1 AND status = 'anulat' AND cancelled_at = ?2`,
+    ).bind(id, now),
   ]);
+  if (!res.meta.changes) throw new HttpError(409, "semnat", "Documentul nu mai poate fi anulat.");
   return json({ ok: true });
 }
 

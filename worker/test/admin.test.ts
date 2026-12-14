@@ -210,6 +210,14 @@ describe("documents", () => {
     const other = (await (await createSale()).json()) as Created;
     await env.DB.prepare("UPDATE documents SET status = 'semnat' WHERE id = ?").bind(other.id).run();
     expect((await send("POST", `/admin/documents/${other.id}/cancel`, token)).status).toBe(409);
+    expect(await env.DB.prepare("SELECT status, cancelled_at FROM documents WHERE id = ?").bind(other.id).first()).toEqual({
+      status: "semnat",
+      cancelled_at: null,
+    });
+    const ev = await env.DB.prepare("SELECT COUNT(*) AS n FROM events WHERE document_id = ? AND type = 'cancelled'")
+      .bind(other.id)
+      .first<{ n: number }>();
+    expect(ev!.n).toBe(0);
   });
 
   it("regenerates a link: new token, new expiry, event; 409 if signed", async () => {
