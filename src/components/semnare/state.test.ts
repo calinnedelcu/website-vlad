@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type SignedDocument } from "../../lib/api";
-import { describeError, stateOfInfo, toDocData, toEvidence } from "./state";
+import { signerFieldsSchema } from "../../lib/documente/schema";
+import {
+  describeError,
+  fieldErrors,
+  isTransient,
+  signatureProblem,
+  stateOfInfo,
+  submitHint,
+  submitOutcome,
+  toDocData,
+  toEvidence,
+} from "./state";
 
 const err = (status: number, code: string) => new ApiError(status, code, "x");
 
@@ -76,5 +87,68 @@ describe("toDocData", () => {
     expect(d.deal).toEqual({ pret: "100" });
     expect(d.signers.client?.nume).toBe("Ana Pop");
     expect(d.signers.proprietar?.nume).toBe("Ion Rus");
+  });
+});
+
+describe("submitOutcome", () => {
+  it("a first-attempt 409 deja_semnat is the terminal 'signed' state, not a success", () => {
+    const o = submitOutcome(err(409, "deja_semnat"), false);
+    expect(o.kind).toBe("terminal");
+    if (o.kind === "terminal") expect(o.terminal).toBe("signed");
+  });
+
+  it("after a transient failure, 409 deja_semnat means our signature was stored: success", () => {
+    expect(submitOutcome(err(409, "deja_semnat"), true).kind).toBe("success");
+  });
+
+  it("other dead links stay terminal and recoverable errors stay on the form", () => {
+    expect(submitOutcome(err(410, "link_expirat"), true).kind).toBe("terminal");
+    expect(submitOutcome(err(409, "text_diferit"), false).kind).toBe("message");
+  });
+
+  it("isTransient: network error and 5xx only", () => {
+    expect(isTransient(err(0, "retea"))).toBe(true);
+    expect(isTransient(err(500, "eroare"))).toBe(true);
+    expect(isTransient(err(409, "deja_semnat"))).toBe(false);
+    expect(isTransient(new Error("x"))).toBe(false);
+  });
+});
+
+describe("fieldErrors", () => {
+  const schema = signerFieldsSchema("rezervare_vanzare");
+  const ok = { nume: "Ana Pop", dataNasterii: "1990-05-17", cetatenie: "română", domiciliu: "Str. A 1", telefon: "0712345678", email: "a@b.ro" };
+  const errorsOf = (v: Record<string, string>) => {
+    const r = schema.safeParse(v);
+    return r.success ? {} : fieldErrors(r.error.issues);
+  };
+
+  it("is empty for valid data", () => {
+    expect(errorsOf(ok)).toEqual({});
+  });
+
+  it("maps each failing field to its own Romanian message", () => {
+    const e = errorsOf({ ...ok, nume: "Al", telefon: "12", email: "x", dataNasterii: "2020-01-01", cetatenie: "" });
+    expect(Object.keys(e).sort()).toEqual(["cetatenie", "dataNasterii", "email", "nume", "telefon"]);
+    expect(e.nume).toMatch(/3 caractere/);
+    expect(e.telefon).toMatch(/Telefon/);
+    expect(e.dataNasterii).toMatch(/18/);
+  });
+});
+
+describe("signature feedback", () => {
+  const png = "data:image/png;base64,QUJD";
+  it("tells too short from too large, and says nothing for an empty canvas", () => {
+    expect(signatureProblem(0, null)).toBeNull();
+    expect(signatureProblem(3, png)).toMatch(/prea scurtă/);
+    expect(signatureProblem(30, "data:image/png;base64," + "A".repeat(500_000))).toMatch(/prea mare/);
+    expect(signatureProblem(30, png)).toBeNull();
+  });
+
+  it("submitHint names the first thing that is missing", () => {
+    const base = { fieldsValid: true, consent: true, points: 30, png };
+    expect(submitHint({ ...base, fieldsValid: false })).toMatch(/câmpurile/);
+    expect(submitHint({ ...base, consent: false })).toMatch(/acord/);
+    expect(submitHint({ ...base, points: 0, png: null })).toMatch(/Semnează/);
+    expect(submitHint(base)).toBeNull();
   });
 });

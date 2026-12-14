@@ -16,7 +16,18 @@ import { signerFieldsSchema } from "../../lib/documente/schema";
 import { DocumentView } from "./DocumentView";
 import { SignatureCanvas, type SignatureValue } from "./SignatureCanvas";
 import { signatureOk } from "./signature";
-import { describeError, stateOfInfo, toDocData, toEvidence, type Terminal } from "./state";
+import {
+  describeError,
+  fieldErrors,
+  isTransient,
+  signatureProblem,
+  stateOfInfo,
+  submitHint,
+  submitOutcome,
+  toDocData,
+  toEvidence,
+  type Terminal,
+} from "./state";
 
 type Screen =
   | { s: "loading" }
@@ -160,7 +171,10 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
   const [sig, setSig] = useState<SignatureValue>({ png: null, points: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const inflight = useRef(false);
+  // An earlier POST failed transiently (network/5xx): a later 409 deja_semnat then means that one was stored.
+  const transient = useRef(false);
 
   // `sursa` is optional and the schema rejects an empty string, so an empty one is left out.
   const payload = Object.fromEntries(Object.entries(values).filter(([k, v]) => k !== "sursa" || v.trim() !== ""));
@@ -170,6 +184,9 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
     deal: info.deal,
     signers: { [info.role]: (parsed.success ? parsed.data : values) as unknown as SignerFields },
   };
+  const errors = parsed.success ? {} : fieldErrors(parsed.error.issues);
+  const sigProblem = signatureProblem(sig.points, sig.png);
+  const hint = submitHint({ fieldsValid: parsed.success, consent, points: sig.points, png: sig.png });
   const ready = parsed.success && consent && signatureOk(sig.points, sig.png) && !busy;
 
   const submit = async (e: React.FormEvent) => {
@@ -182,28 +199,25 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       const textSha256 = await sha256Hex(canonicalText(data, info.role));
       const body = { fields: parsed.data as Record<string, string>, consent: true as const, signaturePng: sig.png, points: sig.points, textSha256 };
       let complete = false;
-      try {
-        complete = (await postSign(token, body)).complete;
-      } catch (first) {
-        const transient = first instanceof ApiError && (first.status === 0 || first.status >= 500);
-        if (!transient) throw first;
-        // The signature may have been stored even though the answer was lost: a retry telling us it is signed is a success.
-        await sleep(1500);
+      for (let attempt = 0; ; attempt++) {
         try {
           complete = (await postSign(token, body)).complete;
-        } catch (second) {
-          if (!(second instanceof ApiError && second.code === "deja_semnat")) throw second;
-          complete = await getSign(token).then((i) => i.complete, () => false);
+          break;
+        } catch (e) {
+          if (!isTransient(e)) throw e;
+          transient.current = true;
+          if (attempt > 0) throw e;
+          await sleep(1500);
         }
       }
       onDone({ s: complete ? "complete" : "waiting" });
     } catch (err) {
-      const d = describeError(err);
-      if (err instanceof ApiError && err.code === "deja_semnat") {
+      const o = submitOutcome(err, transient.current);
+      if (o.kind === "success") {
         const complete = await getSign(token).then((i) => i.complete, () => false);
         onDone({ s: complete ? "complete" : "waiting" });
-      } else if (d.terminal) onDone({ s: "terminal", kind: d.terminal, message: d.message });
-      else setError(d.message);
+      } else if (o.kind === "terminal") onDone({ s: "terminal", kind: o.terminal, message: o.message });
+      else setError(o.message);
     } finally {
       inflight.current = false;
       setBusy(false);
@@ -216,7 +230,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       : "Am citit și sunt de acord cu termenii.";
 
   return (
-    <form onSubmit={submit} className="space-y-8">
+    <form onSubmit={submit} noValidate className="space-y-8">
       <div>
         <p className="eyebrow text-muted">Semnare document</p>
         <h1 className="display-md text-ink mt-3">{template.title}</h1>
@@ -224,19 +238,31 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       </div>
 
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-        {template.signerKeys.map((k) => (
-          <label key={k} className={`text-ink-soft text-sm ${k === "domiciliu" || k === "sursa" ? "sm:col-span-2" : ""}`}>
-            {LABEL[k]}
-            {k === "sursa" ? " (opțional)" : ""}
-            <input
-              className={INPUT}
-              type={k === "dataNasterii" ? "date" : k === "email" ? "email" : k === "telefon" ? "tel" : "text"}
-              autoComplete={(AUTO as Record<string, string>)[k] ?? "off"}
-              value={values[k]}
-              onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}
-            />
-          </label>
-        ))}
+        {template.signerKeys.map((k) => {
+          const msg = touched[k] ? errors[k] : undefined;
+          return (
+            <label key={k} className={`text-ink-soft text-sm ${k === "domiciliu" || k === "sursa" ? "sm:col-span-2" : ""}`}>
+              {LABEL[k]}
+              {k === "sursa" ? " (opțional)" : ""}
+              <input
+                className={`${INPUT} ${msg ? "border-bronze" : ""}`}
+                type={k === "dataNasterii" ? "date" : k === "email" ? "email" : k === "telefon" ? "tel" : "text"}
+                autoComplete={(AUTO as Record<string, string>)[k] ?? "off"}
+                required={k !== "sursa"}
+                aria-invalid={msg ? true : undefined}
+                aria-describedby={msg ? `err-${k}` : undefined}
+                value={values[k]}
+                onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}
+                onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
+              />
+              {msg && (
+                <span id={`err-${k}`} className="text-bronze mt-1 block text-sm">
+                  {msg}
+                </span>
+              )}
+            </label>
+          );
+        })}
       </fieldset>
 
       <DocumentView data={data} role={info.role} />
@@ -249,6 +275,11 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       <div>
         <p className="text-ink-soft mb-2 text-sm">Semnătura ta (desenează cu degetul sau cu mouse-ul)</p>
         <SignatureCanvas onChange={setSig} disabled={busy} />
+        {sigProblem && (
+          <p className="text-bronze mt-2 text-sm" role="alert">
+            {sigProblem}
+          </p>
+        )}
       </div>
 
       {error && (
@@ -259,6 +290,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       <button type="submit" className={BUTTON} disabled={!ready}>
         {busy ? "Se trimite…" : "Semnează"}
       </button>
+      {!busy && hint && <p className="text-muted -mt-4 text-sm">{hint}</p>}
     </form>
   );
 }
