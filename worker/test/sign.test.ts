@@ -196,6 +196,17 @@ describe("POST /sign/:token", () => {
     expect(again).toMatchObject({ complete: true, signed: true });
   });
 
+  it("/document returns exact PNG bytes for every length mod 3", async () => {
+    const { tokens } = await createSale();
+    const c = person("Ion Popescu");
+    const o = person("Maria Ionescu");
+    await sign(tokens.client, "client", c, { signaturePng: png(2001) });
+    await sign(tokens.proprietar, "proprietar", o, { signaturePng: png(2002) });
+    const b = (await (await call(`/sign/${tokens.client}/document`)).json()) as { signatures: Record<string, string> };
+    expect(b.signatures.client).toBe(png(2001));
+    expect(b.signatures.proprietar).toBe(png(2002));
+  });
+
   it("/document honours expiry", async () => {
     const { id, tokens } = await createSale();
     await sign(tokens.client, "client", person("Ion Popescu"));
@@ -293,5 +304,58 @@ describe("POST /sign/:token", () => {
     const db = (await detail(b.id)).signers.find((s) => s.role === "client")!;
     expect(da.textSha256).toBe(db.textSha256);
     expect(da.fields.nume).toBe("Ștefan Țurcanu");
+  });
+});
+
+describe("self-healing and failure paths", () => {
+  it("/document computes and stores a missing document_sha256 of a semnat document", async () => {
+    const { id, tokens } = await createSale();
+    const client = person("Ion Popescu");
+    const owner = person("Maria Ionescu");
+    await sign(tokens.client, "client", client);
+    await sign(tokens.proprietar, "proprietar", owner);
+    const expected = (await detail(id)).documentSha256;
+    await env.DB.prepare("UPDATE documents SET document_sha256 = NULL WHERE id = ?").bind(id).run();
+
+    const res = await call(`/sign/${tokens.client}/document`);
+    expect(((await res.json()) as { documentSha256: string }).documentSha256).toBe(expected);
+    const row = await env.DB.prepare("SELECT document_sha256 FROM documents WHERE id = ?").bind(id).first();
+    expect(row).toEqual({ document_sha256: expected });
+  });
+
+  it("admin detail heals a missing document_sha256 too", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
+    const expected = (await detail(id)).documentSha256;
+    await env.DB.prepare("UPDATE documents SET document_sha256 = NULL WHERE id = ?").bind(id).run();
+    expect((await detail(id)).documentSha256).toBe(expected);
+  });
+
+  it("keeps the R2 object when the batch committed but the call threw", async () => {
+    const { id, tokens } = await createSale();
+    const real = env.DB;
+    const flaky = new Proxy(real, {
+      get(t, prop) {
+        if (prop === "batch") {
+          return async (stmts: D1PreparedStatement[]) => {
+            await t.batch(stmts);
+            throw new Error("response lost");
+          };
+        }
+        const v = Reflect.get(t, prop) as unknown;
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const f = person("Ion Popescu");
+    const body = JSON.stringify({ fields: f, consent: true, signaturePng: png(), points: 40, textSha256: await hashFor("client", f) });
+    const res = await worker.fetch(
+      new Request(`https://api.test/sign/${tokens.client}`, { method: "POST", body, headers: { "Content-Type": "application/json" } }),
+      { ...testEnv, DB: flaky as D1Database },
+    );
+    expect(res.status).toBe(500);
+    const s = (await detail(id)).signers.find((x) => x.role === "client")!;
+    expect(s.state).toBe("signed");
+    expect(await env.FILES.head(s.signatureKey!)).not.toBeNull();
   });
 });

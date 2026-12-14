@@ -10,6 +10,7 @@ import { getTemplate, normalizeText, type DocKind, type SignerRole } from "../..
 import { hashToken, newToken } from "../crypto";
 import { HttpError, json, readJson } from "../http";
 import type { Env } from "../index";
+import { ensureDocumentHash } from "./sign";
 
 const MAX_BODY = 32 * 1024;
 const LINK_MS = 7 * 86400_000;
@@ -158,6 +159,13 @@ export async function documentDetail(env: Env, id: string): Promise<Response> {
       .bind(id)
       .all<Row>(),
   ]);
+  if (doc.status === "semnat" && !doc.document_sha256) {
+    doc.document_sha256 = await ensureDocumentHash(env, {
+      documentId: doc.id as string,
+      kind: doc.kind as DocKind,
+      deal: JSON.parse(doc.deal_fields as string),
+    });
+  }
   const detail: DocDetail = {
     documentId: doc.id,
     kind: doc.kind,
