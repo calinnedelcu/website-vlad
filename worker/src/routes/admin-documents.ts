@@ -164,6 +164,7 @@ export async function documentDetail(env: Env, id: string): Promise<Response> {
       documentId: doc.id as string,
       kind: doc.kind as DocKind,
       deal: JSON.parse(doc.deal_fields as string),
+      templateVersion: doc.template_version as string,
     });
   }
   const detail: DocDetail = {
@@ -240,31 +241,44 @@ export async function regenerateLink(env: Env, id: string, role: string): Promis
     .first<{ id: string; state: string }>();
   if (!signer) throw new HttpError(404, "not_found", "Semnatarul nu există.");
   if (status === "anulat") throw new HttpError(409, "anulat", "Documentul este anulat.");
-  if (signer.state === "signed") throw new HttpError(409, "semnat", "Semnatarul a semnat deja.");
+  // A signed signer gets a new link only to download the finished copy, and only once everyone has signed.
+  if (signer.state === "signed" && status !== "semnat") {
+    throw new HttpError(409, "semnat", "Semnatarul a semnat deja.");
+  }
   const token = newToken();
   const expiresAt = expiryFromNow();
-  await env.DB.batch([
-    env.DB.prepare("UPDATE signers SET token_hash = ?2, expires_at = ?3 WHERE id = ?1").bind(
-      signer.id,
-      await hashToken(token, env.PEPPER),
-      expiresAt,
-    ),
-    env.DB.prepare("INSERT INTO events (document_id, signer_id, type, at) VALUES (?1, ?2, 'link_regenerated', ?3)").bind(
-      id,
-      signer.id,
-      new Date().toISOString(),
-    ),
+  const tokenHash = await hashToken(token, env.PEPPER);
+  // The state pin makes a signature landing between the read above and here win; only token and expiry change.
+  const [res] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE signers SET token_hash = ?2, expires_at = ?3
+       WHERE id = ?1 AND state = ?4 AND EXISTS (SELECT 1 FROM documents WHERE id = ?5 AND status != 'anulat')`,
+    ).bind(signer.id, tokenHash, expiresAt, signer.state, id),
+    env.DB.prepare(
+      `INSERT INTO events (document_id, signer_id, type, at)
+       SELECT ?1, ?2, 'link_regenerated', ?3 WHERE EXISTS (SELECT 1 FROM signers WHERE id = ?2 AND token_hash = ?4)`,
+    ).bind(id, signer.id, new Date().toISOString(), tokenHash),
   ]);
+  if (!res.meta.changes) throw new HttpError(409, "conflict", "Starea semnatarului s-a schimbat. Reîncărcați pagina.");
   return json({ role, token, expiresAt });
 }
 
+/** Deletes every object under signatures/<id>/ (also ones no signer row points to), page by page. */
+async function sweepSignatures(env: Env, id: string): Promise<void> {
+  let cursor: string | undefined;
+  do {
+    const page = await env.FILES.list({ prefix: `signatures/${id}/`, cursor });
+    if (page.objects.length) await env.FILES.delete(page.objects.map((o) => o.key));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+}
+
+/** Idempotent: a retry after the rows are gone still sweeps the files and answers 204. */
 export async function deleteDocument(env: Env, id: string): Promise<Response> {
-  await statusOf(env, id);
-  const { results } = await env.DB.prepare("SELECT signature_key FROM signers WHERE document_id = ?1 AND signature_key IS NOT NULL")
-    .bind(id)
-    .all<{ signature_key: string }>();
   // Objects first: deleting is idempotent, so a failed DB step can simply be retried.
-  if (results.length) await env.FILES.delete(results.map((r) => r.signature_key));
+  await sweepSignatures(env, id);
+  const exists = await env.DB.prepare("SELECT 1 AS ok FROM documents WHERE id = ?1").bind(id).first();
+  if (!exists) return new Response(null, { status: 204 });
   await env.DB.batch([
     env.DB.prepare("UPDATE requests SET document_id = NULL WHERE document_id = ?1").bind(id),
     env.DB.prepare("DELETE FROM events WHERE document_id = ?1").bind(id),

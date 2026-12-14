@@ -15,6 +15,7 @@ const DATA_URL = "data:image/png;base64,";
 type Fields = Record<string, string>;
 interface Link {
   signerId: string;
+  tokenHash: string;
   role: SignerRole;
   state: string;
   documentId: string;
@@ -48,12 +49,13 @@ const invalid = (mesaj = "Datele trimise nu sunt valide.") => new HttpError(400,
 async function loadLink(env: Env, token: string): Promise<Link> {
   const unknown = () => new HttpError(404, "link_invalid", "Linkul nu este valid.");
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw unknown();
+  const tokenHash = await hashToken(token, env.PEPPER);
   const r = await env.DB.prepare(
     `SELECT s.id, s.role, s.state, s.expires_at, d.id AS document_id, d.kind, d.deal_fields,
             d.template_version, d.status, d.document_sha256
      FROM signers s JOIN documents d ON d.id = s.document_id WHERE s.token_hash = ?1`,
   )
-    .bind(await hashToken(token, env.PEPPER))
+    .bind(tokenHash)
     .first<Record<string, string>>();
   if (!r) throw unknown();
   if (r.status === "anulat") throw new HttpError(410, "document_anulat", "Documentul a fost anulat.");
@@ -62,6 +64,7 @@ async function loadLink(env: Env, token: string): Promise<Link> {
   }
   return {
     signerId: r.id,
+    tokenHash,
     role: r.role as SignerRole,
     state: r.state,
     documentId: r.document_id,
@@ -90,12 +93,20 @@ function fullText(link: Link, byRole: Partial<Record<SignerRole, Fields>>): Prom
 const fieldsByRole = (rows: SignerRow[]) =>
   Object.fromEntries(rows.map((s) => [s.role, JSON.parse(s.fields) as Fields])) as Partial<Record<SignerRole, Fields>>;
 
-/** Hash of a `semnat` document, computed and stored if a crash or race left it NULL. */
-export async function ensureDocumentHash(env: Env, link: Pick<Link, "documentId" | "kind" | "deal">): Promise<string> {
+/**
+ * Hash of a `semnat` document, computed and stored if a crash or race left it NULL.
+ * Null (and nothing stored) when the document was made with another template version: the current
+ * template would produce a hash of text nobody signed.
+ */
+export async function ensureDocumentHash(
+  env: Env,
+  link: Pick<Link, "documentId" | "kind" | "deal" | "templateVersion">,
+): Promise<string | null> {
   const stored = await env.DB.prepare("SELECT document_sha256 FROM documents WHERE id = ?1")
     .bind(link.documentId)
     .first<{ document_sha256: string | null }>();
   if (stored?.document_sha256) return stored.document_sha256;
+  if (link.templateVersion !== getTemplate(link.kind).version) return null;
   const hash = await fullText(link as Link, fieldsByRole(await signersOf(env, link.documentId)));
   await env.DB.prepare("UPDATE documents SET document_sha256 = ?2 WHERE id = ?1 AND document_sha256 IS NULL")
     .bind(link.documentId, hash)
@@ -139,6 +150,9 @@ export async function postSign(req: Request, env: Env, token: string): Promise<R
   const link = await loadLink(env, token);
   const deja = () => new HttpError(409, "deja_semnat", "Ați semnat deja acest document.");
   if (link.state === "signed") throw deja();
+  if (link.templateVersion !== getTemplate(link.kind).version) {
+    throw new HttpError(409, "versiune", "Documentul a fost creat cu o versiune veche a modelului. Cereți unul nou.");
+  }
 
   const parsed = bodySchema.safeParse(await readJson<unknown>(req, MAX_BODY));
   if (!parsed.success) throw invalid();
@@ -181,9 +195,9 @@ export async function postSign(req: Request, env: Env, token: string): Promise<R
       env.DB.prepare(
         `UPDATE signers SET state = 'signed', signed_at = ?3, consent_at = ?3, ip = ?4, user_agent = ?5,
                 text_sha256 = ?6, fields = ?7, signature_key = ?2
-         WHERE id = ?1 AND state = 'unused' AND expires_at > ?3
+         WHERE id = ?1 AND state = 'unused' AND expires_at > ?3 AND token_hash = ?9
            AND EXISTS (SELECT 1 FROM documents WHERE id = ?8 AND status != 'anulat')`,
-      ).bind(link.signerId, key, now, ip, ua, seen, JSON.stringify(mine), link.documentId),
+      ).bind(link.signerId, key, now, ip, ua, seen, JSON.stringify(mine), link.documentId, link.tokenHash),
       env.DB.prepare(
         `UPDATE documents SET status = CASE WHEN EXISTS
            (SELECT 1 FROM signers WHERE document_id = ?3 AND state != 'signed') THEN 'partial' ELSE 'semnat' END
@@ -261,6 +275,9 @@ export async function getSignDocument(env: Env, token: string): Promise<Response
   }
   const signers = await signersOf(env, link.documentId);
   const documentSha256 = link.documentSha256 ?? (await ensureDocumentHash(env, link));
+  if (!documentSha256) {
+    throw new HttpError(409, "versiune", "Documentul a fost creat cu o versiune veche a modelului.");
+  }
   const signatures: Record<string, string> = {};
   for (const s of signers) {
     const obj = s.signature_key ? await env.FILES.get(s.signature_key) : null;

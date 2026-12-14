@@ -278,7 +278,46 @@ describe("documents", () => {
     expect(ev.results).toHaveLength(1);
     for (const k of ["nume", "telefon", "email"]) expect(ev.results[0].meta).not.toContain(k);
     expect(ev.results[0].meta).not.toContain("Maria");
-    expect((await send("DELETE", `/admin/documents/${created.id}`, token)).status).toBe(404);
+  });
+
+  it("deletes every object under the document's prefix, even ones no signer references", async () => {
+    const { id } = (await (await createSale()).json()) as Created;
+    for (let i = 0; i < 3; i++) await env.FILES.put(`signatures/${id}/orphan-${i}.png`, new Uint8Array([i]));
+    await env.FILES.put(`signatures/${id}x/other.png`, new Uint8Array([9]));
+    expect((await send("DELETE", `/admin/documents/${id}`, token)).status).toBe(204);
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+    expect(await env.FILES.head(`signatures/${id}x/other.png`)).not.toBeNull();
+  });
+
+  it("a retry after the rows are gone still sweeps the prefix and succeeds without a second deleted event", async () => {
+    const { id } = (await (await createSale()).json()) as Created;
+    expect((await send("DELETE", `/admin/documents/${id}`, token)).status).toBe(204);
+    await env.FILES.put(`signatures/${id}/left-over.png`, new Uint8Array([1]));
+    expect((await send("DELETE", `/admin/documents/${id}`, token)).status).toBe(204);
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+    const ev = await env.DB.prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'deleted' AND meta LIKE ?")
+      .bind(`%${id}%`)
+      .first<{ n: number }>();
+    expect(ev!.n).toBe(1);
+  });
+
+  it("sweeps more than one list page", async () => {
+    const { id } = (await (await createSale()).json()) as Created;
+    const real = env.FILES;
+    const small = new Proxy(real, {
+      get(t, prop) {
+        if (prop === "list") return (o?: R2ListOptions) => t.list({ ...o, limit: 2 });
+        const v = Reflect.get(t, prop) as unknown;
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    for (let i = 0; i < 5; i++) await real.put(`signatures/${id}/p-${i}.png`, new Uint8Array([i]));
+    const res = await worker.fetch(
+      new Request(`https://api.test/admin/documents/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }),
+      { ...testEnv, FILES: small as R2Bucket },
+    );
+    expect(res.status).toBe(204);
+    expect((await real.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
   });
 
   it("unlinks the request when its document is deleted", async () => {
@@ -289,6 +328,26 @@ describe("documents", () => {
     const { id } = (await (await createSale({ requestId: "req-2" })).json()) as Created;
     expect((await send("DELETE", `/admin/documents/${id}`, token)).status).toBe(204);
     expect(await env.DB.prepare("SELECT document_id FROM requests WHERE id = 'req-2'").first()).toEqual({ document_id: null });
+  });
+});
+
+describe("rate_limits purge", () => {
+  const now = () => Math.floor(Date.now() / 1000);
+  const put = (key: string, ws: number) =>
+    env.DB.prepare("INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 1)").bind(key, ws).run();
+  const has = async (key: string) =>
+    (await env.DB.prepare("SELECT 1 AS x FROM rate_limits WHERE key = ?1").bind(key).first()) !== null;
+
+  it("deletes rows older than 24 h but keeps in-window counters and active locks", async () => {
+    await put("request:old", now() - 90_000);
+    await put("loginlock:expired", now() - 90_000);
+    await put("request:fresh", now() - 100);
+    await put("loginlock:active", now() + 3000);
+    await login("wrong-password", nextIp());
+    expect(await has("request:old")).toBe(false);
+    expect(await has("loginlock:expired")).toBe(false);
+    expect(await has("request:fresh")).toBe(true);
+    expect(await has("loginlock:active")).toBe(true);
   });
 });
 

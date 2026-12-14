@@ -361,3 +361,105 @@ describe("self-healing and failure paths", () => {
     expect(await env.FILES.head(s.signatureKey!)).not.toBeNull();
   });
 });
+
+describe("regenerating the link of a signed signer (download link for the copy)", () => {
+  const regen = (id: string, role: string) => admin("POST", `/admin/documents/${id}/signers/${role}/regenerate`);
+
+  it("on a semnat document: new link only downloads, signing state is untouched", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
+    await env.DB.prepare("UPDATE signers SET expires_at = '2000-01-01T00:00:00.000Z' WHERE document_id = ?").bind(id).run();
+    expect((await call(`/sign/${tokens.client}/document`)).status).toBe(410);
+    const before = await detail(id);
+    const row = async (sql: string) => (await env.DB.prepare(sql).bind(id).all()).results;
+    const signersBefore = await row("SELECT id, state, signed_at, signature_key, consent_at, text_sha256, fields FROM signers WHERE document_id = ? ORDER BY id");
+
+    const res = await regen(id, "client");
+    expect(res.status).toBe(200);
+    const b = (await res.json()) as { token: string };
+
+    const after = await detail(id);
+    expect(after.status).toBe("semnat");
+    expect(after.documentSha256).toBe(before.documentSha256);
+    expect(await row("SELECT id, state, signed_at, signature_key, consent_at, text_sha256, fields FROM signers WHERE document_id = ? ORDER BY id")).toEqual(signersBefore);
+    expect((await call(`/sign/${b.token}`, { method: "POST", body: "{}" })).status).toBe(409);
+    expect((await call(`/sign/${b.token}/document`)).status).toBe(200);
+    expect((await call(`/sign/${tokens.client}/document`)).status).toBe(404);
+  });
+
+  it("409 for a signed signer while the document is partial", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    expect((await detail(id)).status).toBe("partial");
+    expect((await regen(id, "client")).status).toBe(409);
+  });
+
+  it("409 for a signed signer of a cancelled document", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await env.DB.prepare("UPDATE documents SET status = 'anulat' WHERE id = ?").bind(id).run();
+    expect((await regen(id, "client")).status).toBe(409);
+  });
+});
+
+describe("template version guard", () => {
+  const stale = (id: string) =>
+    env.DB.prepare("UPDATE documents SET template_version = 'rezervare_vanzare@0', document_sha256 = NULL WHERE id = ?")
+      .bind(id)
+      .run();
+
+  it("POST /sign refuses with 409 versiune", async () => {
+    const { id, tokens } = await createSale();
+    await stale(id);
+    const res = await sign(tokens.client, "client", person("Ion Popescu"));
+    expect(res.status).toBe(409);
+    expect(await code(res)).toBe("versiune");
+    expect((await detail(id)).status).toBe("trimis");
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+  });
+
+  it("does not compute or persist a hash for a document of another template version", async () => {
+    const { id, tokens } = await createSale();
+    await sign(tokens.client, "client", person("Ion Popescu"));
+    await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
+    await stale(id);
+    expect((await detail(id)).documentSha256).toBeNull();
+    expect((await call(`/sign/${tokens.client}/document`)).status).toBe(409);
+    expect(await env.DB.prepare("SELECT document_sha256 FROM documents WHERE id = ?").bind(id).first()).toEqual({
+      document_sha256: null,
+    });
+  });
+});
+
+describe("a revoked link cannot sign", () => {
+  it("the sign UPDATE is pinned to the token hash", async () => {
+    const { id, tokens } = await createSale();
+    const real = env.DB;
+    let revoked = false;
+    const racing = new Proxy(real, {
+      get(t, prop) {
+        if (prop === "batch") {
+          return async (stmts: D1PreparedStatement[]) => {
+            if (!revoked) {
+              revoked = true;
+              await t.prepare("UPDATE signers SET token_hash = 'revoked' WHERE document_id = ? AND role = 'client'").bind(id).run();
+            }
+            return t.batch(stmts);
+          };
+        }
+        const v = Reflect.get(t, prop) as unknown;
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+    const f = person("Ion Popescu");
+    const body = JSON.stringify({ fields: f, consent: true, signaturePng: png(), points: 40, textSha256: await hashFor("client", f) });
+    const res = await worker.fetch(
+      new Request(`https://api.test/sign/${tokens.client}`, { method: "POST", body, headers: { "Content-Type": "application/json" } }),
+      { ...testEnv, DB: racing as D1Database },
+    );
+    expect(res.status).toBe(404);
+    expect((await detail(id)).signers.find((s) => s.role === "client")!.state).toBe("unused");
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+  });
+});
