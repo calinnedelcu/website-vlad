@@ -19,6 +19,8 @@ npx wrangler login
 npx wrangler d1 create vlad-semnare
 ```
 
+Dacă Wrangler întreabă dacă adaugă binding-ul în configurație, răspunde `no`: e deja în `wrangler.toml`.
+
 Comanda afișează un `database_id`. Pune-l în `worker/wrangler.toml`, în locul `00000000-0000-0000-0000-000000000000`. Nu e secret: se comite normal, printr-un PR.
 
 ```powershell
@@ -55,17 +57,16 @@ Remove-Variable pw; Set-Clipboard $null
 
 Parola ajunge la Vlad doar prin managerul de parole (intrare partajată sau transfer din manager), niciodată pe WhatsApp, SMS sau e-mail. Dezactivează istoricul clipboardului (Win+V) dacă e pornit, sau șterge-l după.
 
-**TURNSTILE_SECRET**: Secret Key din pasul 1.
+**TURNSTILE_SECRET**: Secret Key din pasul 1. Copiază-o direct din dashboard (butonul de copiere), nu o scrie în nicio comandă (ar ajunge în istoricul PowerShell). Apoi doar:
 
 ```powershell
-Set-Clipboard "<TURNSTILE_SECRET_KEY>"
-npx wrangler secret put TURNSTILE_SECRET
+npx wrangler secret put TURNSTILE_SECRET      # lipește (Ctrl+V) la prompt
 Set-Clipboard $null
 ```
 
 La prima rulare Wrangler întreabă dacă creează Worker-ul `vlad-semnare` pentru secrete: răspunde `y`. Verificare: `npx wrangler secret list` trebuie să arate cele trei nume.
 
-**Rotirea parolei de admin**: repetă blocul ADMIN_PASSWORD_SHA256 cu parolă nouă, apoi închide sesiunile deschise (altfel rămân valabile până la 30 de zile):
+**Rotirea parolei de admin**: repetă blocul ADMIN_PASSWORD_SHA256 cu parolă nouă, apoi închide sesiunile deschise (altfel rămân valabile până la 30 de zile). Comanda deconectează pe toată lumea, inclusiv pe Vlad:
 
 ```powershell
 npx wrangler d1 execute vlad-semnare --remote --command "DELETE FROM sessions"
@@ -119,18 +120,18 @@ De lămurit cu Vlad și agenția:
 
 ## 7. Backup
 
-- **D1 Time Travel**: orice moment din ultimele 7 zile (Free). Află bookmark-ul și restaurează:
+- **D1 Time Travel**: orice moment din ultimele 7 zile (Free).
 
-  ```powershell
-  npx wrangler d1 time-travel info vlad-semnare --timestamp "2026-12-14T10:00:00Z"
-  npx wrangler d1 time-travel restore vlad-semnare --timestamp "2026-12-14T10:00:00Z"
-  ```
+  **ATENȚIE: restaurarea înlocuiește TOATĂ baza de date.** Se pierd toate cererile, documentele și semnăturile făcute după momentul ales, iar sesiunile revin și ele (login-ul se poate pierde). Imaginile de semnătură din R2 făcute după acel moment rămân în bucket fără rând în D1 (orfane); Time Travel nu atinge R2. Folosește-l doar la o stricăciune reală, după un Export.
 
-  (sau `--bookmark <BOOKMARK>`). Restaurarea înlocuiește tot D1; comanda arată bookmark-ul dinainte, ca să poți reveni. Nu acoperă R2 (imaginile de semnătură).
+  1. Salvează bookmark-ul de acum, ca să poți reveni: `npx wrangler d1 time-travel info vlad-semnare` (fără `--timestamp` arată starea curentă). Notează-l.
+  2. Verifică momentul țintă: `npx wrangler d1 time-travel info vlad-semnare --timestamp "<MOMENT_RFC3339>"` (de ex. `2026-12-14T10:00:00Z`).
+  3. Restaurează: `npx wrangler d1 time-travel restore vlad-semnare --timestamp "<MOMENT_RFC3339>"` (sau `--bookmark <BOOKMARK>`). Comanda arată bookmark-ul și cere confirmare (`OK to proceed (y/N)`, implicit `N`); verificat în codul Wrangler 4.173.1, nu rulat.
+  4. Dacă a fost greșit, revino cu `npx wrangler d1 time-travel restore vlad-semnare --bookmark <BOOKMARK_DIN_PASUL_1>`.
 - **Export lunar**: Vlad apasă „Export" în `/admin/` o dată pe lună și păstrează ZIP-ul (`export-AAAA-LL-ZZ.zip`) undeva controlat de el, nu în repo. E singurul backup dincolo de cele 7 zile și singurul care acoperă R2.
 - Opțional, doar baza de date: `npx wrangler d1 export vlad-semnare --remote --output <FIȘIER>.sql`. Conține date personale: nu-l lăsa în repo.
 
 ## 8. Oprire și rollback
 
 - **Oprește funcțiile din site**: șterge variabilele `NEXT_PUBLIC_API_URL` și `NEXT_PUBLIC_TURNSTILE_SITE_KEY` din GitHub (Variables), apoi rulează din nou „Deploy pe GitHub Pages". Fără `NEXT_PUBLIC_API_URL`, site-ul arată ca înainte: fără buton de cerere, `/admin/` zice „indisponibil". Linkurile de semnare deja trimise nu mai merg din site, dar datele rămân în D1.
-- **Rollback Worker**: `npx wrangler rollback` (alegi versiunea din listă) sau `npx wrangler rollback <VERSION_ID> --message "motiv"`. Nu schimbă schema D1 și nu atinge secretele.
+- **Rollback Worker**: `npx wrangler rollback` (alegi versiunea din listă) sau `npx wrangler rollback <VERSION_ID> --message "motiv"`. Nu schimbă schema D1. După rollback, verifică că `npx wrangler secret list` arată cele trei nume.
