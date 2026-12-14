@@ -13,13 +13,15 @@ Comenzile `npx wrangler ...` se rulează în `worker/`, în PowerShell. Valorile
 ## 2. Resurse
 
 ```powershell
-cd D:\Claude\website-vlad\worker
+cd D:\Claude\website-vlad
+npm ci
+cd worker
 npm ci
 npx wrangler login
 npx wrangler d1 create vlad-semnare
 ```
 
-Dacă Wrangler întreabă dacă adaugă binding-ul în configurație, răspunde `no`: e deja în `wrangler.toml`.
+Primul `npm ci` (în rădăcină) e necesar: Worker-ul împachetează `../src/lib/documente` și își ia `zod` de la rădăcină. Dacă Wrangler întreabă dacă adaugă binding-ul în configurație, răspunde `no`: e deja în `wrangler.toml`.
 
 Comanda afișează un `database_id`. Pune-l în `worker/wrangler.toml`, în locul `00000000-0000-0000-0000-000000000000`. Nu e secret: se comite normal, printr-un PR.
 
@@ -128,6 +130,7 @@ De lămurit cu Vlad și agenția:
   2. Verifică momentul țintă: `npx wrangler d1 time-travel info vlad-semnare --timestamp "<MOMENT_RFC3339>"` (de ex. `2026-12-14T10:00:00Z`).
   3. Restaurează: `npx wrangler d1 time-travel restore vlad-semnare --timestamp "<MOMENT_RFC3339>"` (sau `--bookmark <BOOKMARK>`). Comanda arată bookmark-ul și cere confirmare (`OK to proceed (y/N)`, implicit `N`); verificat în codul Wrangler 4.173.1, nu rulat.
   4. Dacă a fost greșit, revino cu `npx wrangler d1 time-travel restore vlad-semnare --bookmark <BOOKMARK_DIN_PASUL_1>`.
+- **Ștergerea nu ajunge în copii**: un document șters din admin dispare din D1 și R2, dar rămâne în ZIP-urile de export făcute înainte și în D1 Time Travel (până la 7 zile).
 - **Export lunar**: Vlad apasă „Export" în `/admin/` o dată pe lună și păstrează ZIP-ul (`export-AAAA-LL-ZZ.zip`) undeva controlat de el, nu în repo. E singurul backup dincolo de cele 7 zile și singurul care acoperă R2.
 - Opțional, doar baza de date: `npx wrangler d1 export vlad-semnare --remote --output <FIȘIER>.sql`. Conține date personale: nu-l lăsa în repo.
 
