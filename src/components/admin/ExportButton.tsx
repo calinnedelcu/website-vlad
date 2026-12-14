@@ -4,7 +4,8 @@ import { useState } from "react";
 import { getDocument, listDocuments, listRequests } from "../../lib/api";
 import { useAdmin } from "./AdminShell";
 import { buildExportFiles, exportZipName, type ExportItem } from "./export";
-import { loadSignatures, makePdf, saveBytes } from "./files";
+import { saveBytes } from "../../lib/pdf/input";
+import { loadSignatures, makePdf } from "./files";
 import { BUTTON_LINE } from "./ui";
 
 /** Fetches everything, renders the PDFs and downloads one ZIP (`data.json`, `pdf/`, `semnaturi/`). Built in the browser. */

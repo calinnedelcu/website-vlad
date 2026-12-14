@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { toPdfInput, type PdfSource } from "./input";
+
+const src: PdfSource = {
+  documentId: "d1",
+  kind: "rezervare_vanzare",
+  deal: { pret: "100" },
+  documentSha256: "abc",
+  signers: [
+    { role: "client", fields: { nume: "Ana Pop", telefon: "0711111111" }, signedAt: "2026-12-12T10:00:00.000Z", ip: null },
+    { role: "proprietar", fields: { nume: "Ion Rus", telefon: "0722222222" }, signedAt: "2026-12-12T11:00:00.000Z", ip: "1.2.3.4" },
+  ],
+};
+
+describe("toPdfInput", () => {
+  it("maps a missing ip to 'necunoscut' and copies the rest into the evidence", () => {
+    expect(toPdfInput(src).evidence).toEqual({
+      documentId: "d1",
+      documentSha256: "abc",
+      signers: [
+        { role: "client", nume: "Ana Pop", signedAt: "2026-12-12T10:00:00.000Z", telefon: "0711111111", ip: "necunoscut" },
+        { role: "proprietar", nume: "Ion Rus", signedAt: "2026-12-12T11:00:00.000Z", telefon: "0722222222", ip: "1.2.3.4" },
+      ],
+    });
+  });
+  it("builds the template data from deal and every signer's fields", () => {
+    const { data } = toPdfInput(src);
+    expect(data.template.kind).toBe("rezervare_vanzare");
+    expect(data.deal).toEqual({ pret: "100" });
+    expect(data.signers.client?.nume).toBe("Ana Pop");
+    expect(data.signers.proprietar?.nume).toBe("Ion Rus");
+  });
+});

@@ -1,7 +1,7 @@
 import { getSignatureFile } from "../../lib/api";
 import type { SignerRole } from "../../lib/documente";
 import type { DocDetail } from "../../lib/documente/api-types";
-import { detailToPdfInput } from "./export";
+import { toPdfInput } from "../../lib/pdf/input";
 
 export type Signatures = Partial<Record<SignerRole, Uint8Array>>;
 
@@ -14,15 +14,6 @@ export async function loadSignatures(d: DocDetail): Promise<Signatures> {
 /** The pdf renderer (pdf-lib, fonts) is loaded only when a PDF is actually needed. */
 export async function makePdf(d: DocDetail, signatures: Signatures): Promise<Uint8Array> {
   const { renderPdf } = await import("../../lib/pdf/render");
-  const { data, evidence } = detailToPdfInput(d);
+  const { data, evidence } = toPdfInput({ ...d, deal: d.dealFields });
   return renderPdf(data, evidence, signatures);
-}
-
-export function saveBytes(name: string, bytes: Uint8Array, type: string): void {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

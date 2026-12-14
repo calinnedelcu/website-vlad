@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, type SignedDocument } from "../../lib/api";
+import { ApiError } from "../../lib/api";
 import { signerFieldsSchema } from "../../lib/documente/schema";
 import {
   describeError,
@@ -10,8 +10,6 @@ import {
   stateOfInfo,
   submitHint,
   submitOutcome,
-  toDocData,
-  toEvidence,
 } from "./state";
 
 const err = (status: number, code: string) => new ApiError(status, code, "x");
@@ -52,42 +50,6 @@ describe("stateOfInfo", () => {
     expect(stateOfInfo({ ...base, complete: false, signed: false } as never)).toBe("form");
     expect(stateOfInfo({ ...base, complete: false, signed: true } as never)).toBe("waiting");
     expect(stateOfInfo({ ...base, complete: true, signed: true } as never)).toBe("complete");
-  });
-});
-
-const doc: SignedDocument = {
-  documentId: "d1",
-  kind: "rezervare_vanzare",
-  templateVersion: "rezervare_vanzare@1",
-  deal: { pret: "100" },
-  signers: [
-    { role: "client", fields: { nume: "Ana Pop" }, signedAt: "2026-12-12T10:00:00.000Z", ip: null, telefon: "0711111111" },
-    { role: "proprietar", fields: { nume: "Ion Rus" }, signedAt: "2026-12-12T11:00:00.000Z", ip: "1.2.3.4", telefon: "0722222222" },
-  ],
-  documentSha256: "abc",
-  signatures: {},
-};
-
-describe("toEvidence", () => {
-  it("maps a missing ip to 'necunoscut' and copies the rest", () => {
-    expect(toEvidence(doc)).toEqual({
-      documentId: "d1",
-      documentSha256: "abc",
-      signers: [
-        { role: "client", nume: "Ana Pop", signedAt: "2026-12-12T10:00:00.000Z", telefon: "0711111111", ip: "necunoscut" },
-        { role: "proprietar", nume: "Ion Rus", signedAt: "2026-12-12T11:00:00.000Z", telefon: "0722222222", ip: "1.2.3.4" },
-      ],
-    });
-  });
-});
-
-describe("toDocData", () => {
-  it("builds the template data from deal and every signer's fields", () => {
-    const d = toDocData(doc);
-    expect(d.template.kind).toBe("rezervare_vanzare");
-    expect(d.deal).toEqual({ pret: "100" });
-    expect(d.signers.client?.nume).toBe("Ana Pop");
-    expect(d.signers.proprietar?.nume).toBe("Ion Rus");
   });
 });
 

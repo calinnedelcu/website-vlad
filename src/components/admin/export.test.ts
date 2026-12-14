@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocDetail } from "../../lib/documente/api-types";
-import { buildExportFiles, detailToPdfInput, exportZipName, fileBase } from "./export";
+import { buildExportFiles, exportZipName, fileBase } from "./export";
 
 const detail = (over: Partial<DocDetail> = {}): DocDetail => ({
   documentId: "11111111-2222-3333-4444-555555555555",
@@ -33,21 +33,6 @@ describe("fileBase", () => {
   it("is ASCII, readable and unique per document", () => {
     expect(fileBase(detail())).toBe("rezervare_vanzare-apartament-cismigiu-4-camere-11111111");
     expect(fileBase(detail({ propertyTitle: "///" }))).toBe("rezervare_vanzare-document-11111111");
-  });
-});
-
-describe("detailToPdfInput", () => {
-  it("maps a signed document to PDF data, with 'necunoscut' for a missing IP", () => {
-    const { data, evidence } = detailToPdfInput(detail());
-    expect(data.deal).toEqual({ adresa: "Strada X" });
-    expect(data.template.kind).toBe("rezervare_vanzare");
-    expect(data.signers.client?.nume).toBe("Ion Ene");
-    expect(evidence.documentId).toBe("11111111-2222-3333-4444-555555555555");
-    expect(evidence.documentSha256).toBe("ab".repeat(32));
-    expect(evidence.signers.map((s) => [s.role, s.nume, s.telefon, s.ip])).toEqual([
-      ["proprietar", "Ana Pop", "0711", "1.2.3.4"],
-      ["client", "Ion Ene", "0722", "necunoscut"],
-    ]);
   });
 });
 

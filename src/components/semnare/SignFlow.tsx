@@ -13,6 +13,7 @@ import {
 } from "../../lib/api";
 import { canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
 import { signerFieldsSchema } from "../../lib/documente/schema";
+import { saveBytes, toPdfInput } from "../../lib/pdf/input";
 import { DocumentView } from "./DocumentView";
 import { SignatureCanvas, type SignatureValue } from "./SignatureCanvas";
 import { signatureOk } from "./signature";
@@ -25,8 +26,6 @@ import {
   stateOfInfo,
   submitHint,
   submitOutcome,
-  toDocData,
-  toEvidence,
   type Terminal,
 } from "./state";
 
@@ -138,13 +137,9 @@ function Complete({ token }: { token: string }) {
       const doc = await getSignedDocument(token);
       const { renderPdf } = await import("../../lib/pdf/render");
       const signatures = Object.fromEntries(Object.entries(doc.signatures).map(([r, b64]) => [r, base64ToBytes(b64)]));
-      const pdf = await renderPdf(toDocData(doc), toEvidence(doc), signatures);
-      const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "document-semnat.pdf";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const { data, evidence } = toPdfInput(doc);
+      const pdf = await renderPdf(data, evidence, signatures);
+      saveBytes("document-semnat.pdf", pdf, "application/pdf");
     } catch (e) {
       setError(e instanceof ApiError ? describeError(e).message : "Nu am putut crea PDF-ul. Încearcă din nou.");
     } finally {

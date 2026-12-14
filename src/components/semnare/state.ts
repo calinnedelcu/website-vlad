@@ -1,6 +1,4 @@
-import { ApiError, type SignedDocument, type SignInfo } from "../../lib/api";
-import { getTemplate, type DocData, type SignerFields } from "../../lib/documente";
-import type { Evidence } from "../../lib/pdf/layout";
+import { ApiError, type SignInfo } from "../../lib/api";
 import { MAX_PNG_BYTES, MIN_POINTS, pngBytes, signatureOk } from "./signature";
 
 /** A link that cannot be used any more; each has its own page. */
@@ -45,24 +43,6 @@ export function stateOfInfo(i: Pick<SignInfo, "signed" | "complete">): "form" | 
   if (!i.signed) return "form";
   return i.complete ? "complete" : "waiting";
 }
-
-export const toDocData = (d: SignedDocument): DocData => ({
-  template: getTemplate(d.kind),
-  deal: d.deal,
-  signers: Object.fromEntries(d.signers.map((s) => [s.role, s.fields as unknown as SignerFields])),
-});
-
-export const toEvidence = (d: SignedDocument): Evidence => ({
-  documentId: d.documentId,
-  documentSha256: d.documentSha256,
-  signers: d.signers.map((s) => ({
-    role: s.role,
-    nume: s.fields.nume ?? "",
-    signedAt: s.signedAt,
-    telefon: s.telefon,
-    ip: s.ip ?? "necunoscut",
-  })),
-});
 
 /** Network failure or 5xx: the server may or may not have stored the signature. */
 export const isTransient = (e: unknown): boolean => e instanceof ApiError && (e.status === 0 || e.status >= 500);

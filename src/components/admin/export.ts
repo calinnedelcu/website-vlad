@@ -1,6 +1,5 @@
-import { getTemplate, type DocData, type SignerFields, type SignerRole } from "../../lib/documente";
+import type { SignerRole } from "../../lib/documente";
 import type { DocDetail, RequestRow } from "../../lib/documente/api-types";
-import type { Evidence } from "../../lib/pdf/layout";
 
 const TZ = "Europe/Bucharest";
 
@@ -20,27 +19,6 @@ export function fileBase(d: Pick<DocDetail, "kind" | "propertyTitle" | "document
     .slice(0, 40)
     .replace(/-+$/, "");
   return `${d.kind}-${slug || "document"}-${d.documentId.slice(0, 8)}`;
-}
-
-/** What `renderPdf` needs, from the admin's document detail. */
-export function detailToPdfInput(d: DocDetail): { data: DocData; evidence: Evidence } {
-  const data: DocData = {
-    template: getTemplate(d.kind),
-    deal: d.dealFields,
-    signers: Object.fromEntries(d.signers.map((s) => [s.role, s.fields as unknown as SignerFields])),
-  };
-  const evidence: Evidence = {
-    documentId: d.documentId,
-    documentSha256: d.documentSha256 ?? "",
-    signers: d.signers.map((s) => ({
-      role: s.role,
-      nume: s.fields.nume ?? "",
-      signedAt: s.signedAt ?? "",
-      telefon: s.fields.telefon ?? "",
-      ip: s.ip ?? "necunoscut",
-    })),
-  };
-  return { data, evidence };
 }
 
 export interface ExportItem {
