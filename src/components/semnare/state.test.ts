@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../lib/api";
 import { signerFieldsSchema } from "../../lib/documente/schema";
+import { VERSION_MESSAGE } from "../../lib/pdf/input";
 import {
   describeError,
   fieldErrors,
@@ -33,6 +34,12 @@ describe("describeError", () => {
       expect(d.terminal).toBeUndefined();
       expect(d.message.length).toBeGreaterThan(10);
     }
+  });
+
+  it("explains an outdated document version instead of a generic error", () => {
+    const d = describeError(err(409, "versiune"));
+    expect(d.message).toBe(VERSION_MESSAGE);
+    expect(d.terminal).toBe("invalid");
   });
 
   it("passes the network message through", () => {

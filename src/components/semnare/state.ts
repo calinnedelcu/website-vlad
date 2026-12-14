@@ -1,4 +1,5 @@
 import { ApiError, type SignInfo } from "../../lib/api";
+import { VERSION_MESSAGE } from "../../lib/pdf/input";
 import { MAX_PNG_BYTES, MIN_POINTS, pngBytes, signatureOk } from "./signature";
 
 /** A link that cannot be used any more; each has its own page. */
@@ -22,6 +23,8 @@ export function describeError(e: unknown): Described {
       return { message: "Documentul a fost anulat. Dacă nu te așteptai la asta, scrie-i lui Vlad.", terminal: "cancelled" };
     case "deja_semnat":
       return { message: "Ai semnat deja acest document.", terminal: "signed" };
+    case "versiune":
+      return { message: VERSION_MESSAGE, terminal: "invalid" };
     case "text_diferit":
       return { message: "Textul documentului s-a schimbat. Reîncarcă pagina și verifică din nou." };
     case "semnatura_goala":
