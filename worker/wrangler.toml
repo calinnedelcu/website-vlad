@@ -9,7 +9,7 @@ ALLOWED_ORIGINS = "https://vlad-nedelcu.ro,http://localhost:3000"
 [[d1_databases]]
 binding = "DB"
 database_name = "vlad-semnare"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "e912040c-0cf3-4889-8383-791d2a24da7f"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
