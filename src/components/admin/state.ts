@@ -78,12 +78,14 @@ export function docBadges(d: Pick<DocSummary, "status" | "signers">): Badge[] {
   return d.signers.filter((s) => s.state === "unused").map((s) => ({ label: WAITING[s.role], tone: "wait" as const }));
 }
 
-export type PickerProperty = Pick<Property, "slug" | "title" | "deal" | "price">;
+export type PickerProperty = Pick<Property, "slug" | "title" | "deal" | "price" | "status">;
 
-export function propertiesForKind<T extends Pick<Property, "deal">>(kind: DocKind, list: T[]): T[] {
-  if (kind === "fisa_vizionare") return list;
+/** Only active properties (available or reserved, as in the public portfolio); sales for a sale reservation, rentals for a rental. */
+export function propertiesForKind<T extends Pick<Property, "deal" | "status">>(kind: DocKind, list: T[]): T[] {
+  const active = list.filter((p) => p.status === "disponibil" || p.status === "rezervat");
+  if (kind === "fisa_vizionare") return active;
   const deal: Deal = kind === "rezervare_vanzare" ? "vanzare" : "inchiriere";
-  return list.filter((p) => p.deal === deal);
+  return active.filter((p) => p.deal === deal);
 }
 
 /** Price (sale) or rent (rental) from the portfolio; nothing for a viewing sheet, a free-text property or "preț la cerere". */

@@ -66,10 +66,21 @@ describe("filters", () => {
 
 describe("property picker", () => {
   const list: PickerProperty[] = [
-    { slug: "a", title: "A", deal: "vanzare", price: { amount: 250000, currency: "EUR" } },
-    { slug: "b", title: "B", deal: "inchiriere", price: { amount: 900, currency: "EUR", period: "luna" } },
-    { slug: "c", title: "C", deal: "vanzare", price: { amount: 0, currency: "EUR", onRequest: true } },
+    { slug: "a", status: "disponibil", title: "A", deal: "vanzare", price: { amount: 250000, currency: "EUR" } },
+    { slug: "b", status: "disponibil", title: "B", deal: "inchiriere", price: { amount: 900, currency: "EUR", period: "luna" } },
+    { slug: "c", status: "disponibil", title: "C", deal: "vanzare", price: { amount: 0, currency: "EUR", onRequest: true } },
   ];
+  it("offers only active properties (available or reserved), never sold or rented", () => {
+    const mixed: PickerProperty[] = [
+      { ...list[0], slug: "disp" },
+      { ...list[0], slug: "rez", status: "rezervat" },
+      { ...list[0], slug: "vand", status: "vandut" },
+      { ...list[1], slug: "inch", status: "inchiriat" },
+    ];
+    expect(propertiesForKind("fisa_vizionare", mixed).map((p) => p.slug)).toEqual(["disp", "rez"]);
+    expect(propertiesForKind("rezervare_vanzare", mixed).map((p) => p.slug)).toEqual(["disp", "rez"]);
+    expect(propertiesForKind("rezervare_inchiriere", mixed)).toEqual([]);
+  });
   it("offers sales for a sale reservation, rentals for a rental, all for a viewing sheet", () => {
     expect(propertiesForKind("rezervare_vanzare", list).map((p) => p.slug)).toEqual(["a", "c"]);
     expect(propertiesForKind("rezervare_inchiriere", list).map((p) => p.slug)).toEqual(["b"]);
