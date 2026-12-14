@@ -2,8 +2,20 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 
-const PASS = "1x0000000000000000000000000000000AA";
-const FAIL = "2x0000000000000000000000000000000AA";
+const PASS = "pass-secret";
+const FAIL = "fail-secret";
+
+/** Stands in for Cloudflare's siteverify: success depends on the secret, no live call. Other fetches pass through. */
+const realFetch = globalThis.fetch;
+const siteverify = (mode: "secret" | "network-error" = "secret") =>
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (!String(input instanceof Request ? input.url : input).startsWith("https://challenges.cloudflare.com/")) {
+      return realFetch(input, init);
+    }
+    if (mode === "network-error") throw new TypeError("network down");
+    const secret = (init!.body as FormData).get("secret");
+    return new Response(JSON.stringify({ success: secret === PASS }));
+  });
 
 const body = (over: Record<string, unknown> = {}) => ({
   kind: "vizionare",
@@ -20,8 +32,9 @@ const body = (over: Record<string, unknown> = {}) => ({
 });
 
 let ipCounter = 0;
-const post = (payload: unknown, opts: { ip?: string; secret?: string } = {}) =>
-  worker.fetch(
+const post = (payload: unknown, opts: { ip?: string; secret?: string } = {}) => {
+  if (!vi.isMockFunction(globalThis.fetch)) siteverify();
+  return worker.fetch(
     new Request("https://api.test/requests", {
       method: "POST",
       headers: { "Content-Type": "application/json", "CF-Connecting-IP": opts.ip ?? `203.0.113.${++ipCounter}` },
@@ -29,6 +42,7 @@ const post = (payload: unknown, opts: { ip?: string; secret?: string } = {}) =>
     }),
     { ...env, TURNSTILE_SECRET: opts.secret ?? PASS },
   );
+};
 
 const count = async (table: string) =>
   (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
@@ -52,6 +66,15 @@ describe("POST /requests", () => {
   it("rejects a failing Turnstile with 403 turnstile and stores nothing", async () => {
     const before = await count("requests");
     const res = await post(body(), { secret: FAIL });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: string }).error).toBe("turnstile");
+    expect(await count("requests")).toBe(before);
+  });
+
+  it("fails closed with 403 turnstile when siteverify is unreachable", async () => {
+    siteverify("network-error");
+    const before = await count("requests");
+    const res = await post(body());
     expect(res.status).toBe(403);
     expect(((await res.json()) as { error: string }).error).toBe("turnstile");
     expect(await count("requests")).toBe(before);
