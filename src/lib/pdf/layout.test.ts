@@ -95,8 +95,12 @@ describe("layoutDocument", () => {
     },
   );
 
-  it("never starts a page with a heading and no body, and no page is empty", () => {
+  it("no page is empty and none ends on a heading", () => {
     const d = data("rezervare_inchiriere");
-    for (const page of layoutDocument(d, evidence(d), measure, PAGE_W)) expect(page.length).toBeGreaterThan(0);
+    for (const page of layoutDocument(d, evidence(d), measure, PAGE_W)) {
+      expect(page.length).toBeGreaterThan(0);
+      const last = page[page.length - 1];
+      expect(last.bold && last.size >= 11).toBe(false);
+    }
   });
 });

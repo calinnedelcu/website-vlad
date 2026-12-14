@@ -48,8 +48,9 @@ export async function renderPdf(
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle(d.template.title);
-  const regular = await pdf.embedFont(regularBytes, { subset: true });
-  const bold = await pdf.embedFont(boldBytes, { subset: true });
+  // subset: false on purpose: pdf-lib's fontkit subsetting of these TTFs dropped most Latin glyphs (blank letters) in tests.
+  const regular = await pdf.embedFont(regularBytes, { subset: false });
+  const bold = await pdf.embedFont(boldBytes, { subset: false });
 
   const pages = layoutDocument(
     d,
