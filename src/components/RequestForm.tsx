@@ -84,7 +84,7 @@ export function RequestForm({ slug, title }: { slug: string; title: string }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setTouched({ nume: true, telefon: true, email: true, consent: true });
+    setTouched({ nume: true, telefon: true, email: true, consent: true, turnstile: true });
     if (Object.keys(errors).length > 0 || inflight.current) return;
     inflight.current = true;
     setBusy(true);
@@ -199,6 +199,11 @@ export function RequestForm({ slug, title }: { slug: string; title: string }) {
       </div>
 
       <div ref={box} />
+      {show("turnstile") && (
+        <p className="text-bronze text-sm" role="alert">
+          {errors.turnstile}
+        </p>
+      )}
 
       {error && (
         <p className="text-bronze text-sm" role="alert">

@@ -17,7 +17,7 @@ const MESSAGE: Record<string, string> = {
   email: "Adresă de email invalidă.",
   mesaj: "Mesajul e prea lung (maximum 1000 de caractere).",
   consent: "Bifează acordul ca să trimiți cererea.",
-  turnstile: "Așteaptă verificarea anti-spam și încearcă din nou.",
+  turnstile: "Verificarea anti-spam nu s-a terminat. Așteaptă o clipă sau bifează căsuța de verificare, apoi apasă din nou „Trimite cererea”.",
 };
 
 /** The body the Worker expects. The honeypot `website` is always sent, empty; an empty message is left out. */

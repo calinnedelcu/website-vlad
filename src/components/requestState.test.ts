@@ -20,6 +20,12 @@ describe("validateRequest", () => {
     expect(Object.keys(e).sort()).toEqual(["consent", "email", "nume", "telefon", "turnstile"]);
     expect(e.consent).toMatch(/acord/);
   });
+  it("gives a visible, actionable message when the Turnstile token is missing, and none once it is there", () => {
+    const e = validateRequest(ok, "");
+    expect(Object.keys(e)).toEqual(["turnstile"]);
+    expect(e.turnstile).toMatch(/Așteaptă.*apasă din nou/);
+    expect(validateRequest(ok, "tok").turnstile).toBeUndefined();
+  });
   it("accepts cedilla letters (normalized by the schema)", () => {
     expect(validateRequest({ ...ok, nume: "Ştefan Ţurcanu" }, "tok")).toEqual({});
   });
