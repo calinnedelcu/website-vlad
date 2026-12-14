@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { apiAvailable } from "@/lib/api";
 import { openGraphBase } from "@/lib/metadata";
 
 export const metadata: Metadata = {
@@ -21,6 +23,8 @@ const PERIOD = "[se stabilește de agenție]";
  * o stabilește agenția înainte de folosirea reală (vezi spec, „Go-live gate").
  */
 export default function ConfidentialitatePage() {
+  // Fără API, site-ul trebuie să fie ca pe main: pagina nu există.
+  if (!apiAvailable()) notFound();
   return (
     <section className="bg-paper text-ink px-5 pt-28 pb-16 md:px-10">
       <article className="mx-auto w-full max-w-[44rem] space-y-8 leading-relaxed">

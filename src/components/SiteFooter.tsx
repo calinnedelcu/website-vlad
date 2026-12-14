@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { apiAvailable } from "@/lib/api";
 import { realSocial, site } from "@/lib/site";
 
 /**
@@ -93,9 +94,11 @@ export function SiteFooter() {
           </p>
           <p>
             Suprafețele sunt aproximative. Prețurile nu includ taxele notariale.{" "}
-            <Link href="/confidentialitate/" className="link-underline">
-              Confidențialitate
-            </Link>
+            {apiAvailable() && (
+              <Link href="/confidentialitate/" className="link-underline">
+                Confidențialitate
+              </Link>
+            )}
           </p>
         </div>
       </div>

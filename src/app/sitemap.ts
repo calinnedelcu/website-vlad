@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { apiAvailable } from "@/lib/api";
 import { properties, updatedAt } from "@/lib/properties";
 import { site } from "@/lib/site";
 import { unprefixed } from "@/lib/asset";
@@ -41,8 +42,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: url("/proprietati/"), lastModified: schimbat, changeFrequency: "daily", priority: 0.9 },
     { url: url("/tranzactii/"), lastModified: schimbat, changeFrequency: "monthly", priority: 0.6 },
     { url: url("/contact/"), changeFrequency: "yearly", priority: 0.5 },
-    { url: url("/confidentialitate/"), changeFrequency: "yearly", priority: 0.2 },
   ];
+  // Pagina de confidențialitate există doar când site-ul are API (formular + semnare); fără API, harta rămâne ca înainte.
+  if (apiAvailable()) pagini.push({ url: url("/confidentialitate/"), changeFrequency: "yearly", priority: 0.2 });
 
   const anunturi: MetadataRoute.Sitemap = properties.map((p) => ({
     url: url(unprefixed(`/proprietati/${p.slug}/`)),
