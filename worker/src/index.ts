@@ -1,4 +1,5 @@
 import { error, HttpError, withCors } from "./http";
+import { createRequest } from "./routes/requests";
 
 export interface Env {
   DB: D1Database;
@@ -9,7 +10,11 @@ export interface Env {
   TURNSTILE_SECRET: string;
 }
 
-async function route(_req: Request, _env: Env, _url: URL): Promise<Response> {
+async function route(req: Request, env: Env, url: URL): Promise<Response> {
+  if (url.pathname === "/requests") {
+    if (req.method !== "POST") return error(405, "method_not_allowed", "Metodă nepermisă.");
+    return createRequest(req, env);
+  }
   return error(404, "not_found", "Resursa nu există.");
 }
 
