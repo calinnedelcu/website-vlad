@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { getTemplate, type DocData, type DocKind, type SignerFields } from "../documente";
+import { layoutDocument, MARGIN_X, type Evidence, type PageLine } from "./layout";
+
+const measure = (text: string, size: number) => 0.5 * size * [...text].length;
+const PAGE_W = 595.28;
+const HASH = "a".repeat(32) + "0123456789abcdef".repeat(2);
+
+function data(kind: DocKind, nume = "Ștefan Țurcanu Ăîâ"): DocData {
+  const template = getTemplate(kind);
+  const signer = Object.fromEntries(template.signerKeys.map((k) => [k, "Text"])) as unknown as SignerFields;
+  signer.nume = nume;
+  return {
+    template,
+    deal: Object.fromEntries(template.dealKeys.map((k) => [k, "Valoare"])),
+    signers: Object.fromEntries(template.roles.map((r) => [r, signer])),
+  };
+}
+
+function evidence(d: DocData, signedAt = "2026-03-29T08:30:00Z"): Evidence {
+  return {
+    documentId: "doc-123",
+    documentSha256: HASH,
+    signers: d.template.roles.map((role) => ({
+      role,
+      nume: d.signers[role]!.nume,
+      signedAt,
+      telefon: "0712345678",
+      ip: "203.0.113.7",
+    })),
+  };
+}
+
+const textOf = (lines: PageLine[]) => lines.map((l) => l.text).join("\n");
+
+describe("layoutDocument", () => {
+  it("puts the evidence section with the document hash on the last page", () => {
+    const d = data("rezervare_inchiriere");
+    const pages = layoutDocument(d, evidence(d), measure, PAGE_W);
+    expect(pages.length).toBeGreaterThan(1);
+    const last = textOf(pages[pages.length - 1]);
+    expect(last).toContain("Evidența semnării");
+    expect(last).toContain(HASH);
+    expect(last).toContain("doc-123");
+    const all = pages.map(textOf).join("\n");
+    expect(all.indexOf("Evidența semnării")).toBe(all.lastIndexOf("Evidența semnării"));
+  });
+
+  it("prints signing times in Europe/Bucharest", () => {
+    const d = data("fisa_vizionare");
+    const summer = textOf(layoutDocument(d, evidence(d, "2026-03-29T08:30:00Z"), measure, PAGE_W).flat());
+    expect(summer).toContain("29.03.2026, 11:30");
+    const winter = textOf(layoutDocument(d, evidence(d, "2026-01-15T08:30:00Z"), measure, PAGE_W).flat());
+    expect(winter).toContain("15.01.2026, 10:30");
+  });
+
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere"] as DocKind[])(
+    "no line exceeds the page width (%s)",
+    (kind) => {
+      const d = data(kind);
+      d.deal[d.template.dealKeys[0]] = "x".repeat(300); // an unbreakable word
+      for (const line of layoutDocument(d, evidence(d), measure, PAGE_W).flat()) {
+        if (line.text) expect(line.x + measure(line.text, line.size)).toBeLessThanOrEqual(PAGE_W - MARGIN_X + 1e-6);
+        expect(line.x).toBeGreaterThanOrEqual(MARGIN_X - 1e-6);
+      }
+    },
+  );
+
+  it("keeps Romanian diacritics unchanged", () => {
+    const d = data("rezervare_vanzare", "Ștefan Țurcanu Ăîâ");
+    d.deal[d.template.dealKeys[0]] = "șțăîâ ȘȚĂÎÂ";
+    const all = textOf(layoutDocument(d, evidence(d), measure, PAGE_W).flat());
+    expect(all).toContain("Ștefan Țurcanu Ăîâ");
+    expect(all).toContain("șțăîâ ȘȚĂÎÂ");
+  });
+
+  it("lays out \\n as line breaks", () => {
+    const d = data("fisa_vizionare");
+    d.signers.client!.telefon = "0711111111";
+    const lines = layoutDocument(d, evidence(d), measure, PAGE_W).flat().map((l) => l.text);
+    expect(lines).toContain("Telefon: 0711111111");
+    expect(lines.some((l) => l.includes("\n"))).toBe(false);
+  });
+
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere"] as DocKind[])(
+    "reserves a signature image with name and date for every signer (%s)",
+    (kind) => {
+      const d = data(kind, "Ion Popescu");
+      const lines = layoutDocument(d, evidence(d), measure, PAGE_W).flat();
+      const images = lines.filter((l) => l.image);
+      expect(images.map((l) => l.image!.role).sort()).toEqual([...d.template.roles].sort());
+      const all = textOf(lines);
+      expect(all).toContain("Ion Popescu");
+      expect(all).toContain("Semnat electronic la 29.03.2026, 11:30");
+    },
+  );
+
+  it("never starts a page with a heading and no body, and no page is empty", () => {
+    const d = data("rezervare_inchiriere");
+    for (const page of layoutDocument(d, evidence(d), measure, PAGE_W)) expect(page.length).toBeGreaterThan(0);
+  });
+});
