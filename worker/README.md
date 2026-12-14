@@ -1,0 +1,136 @@
+# Worker `vlad-semnare`: runbook de lansare
+
+API-ul din spatele adminului, al formularului de cerere și al semnării pe telefon. Cloudflare Workers + D1 (`vlad-semnare`) + R2 (`vlad-semnare-files`) + Turnstile. Totul pe planul Free.
+
+Comenzile `npx wrangler ...` se rulează în `worker/`, în PowerShell. Valorile pe care le știi doar tu sunt între `<...>`.
+
+## 1. Cont Cloudflare
+
+1. Cont Cloudflare pe planul Free (nu trebuie domeniul mutat în Cloudflare).
+2. R2 cere card pe fișă, chiar și pe Free. Se taxează doar peste cota gratuită, care la volumul lui Vlad nu se atinge. Dashboard → R2 Object Storage → Purchase R2 / adaugă cardul.
+3. Turnstile: Dashboard → Turnstile → Add widget. Hostnames: `vlad-nedelcu.ro` și `localhost`. Mod Managed. Copiază **Site Key** (public, merge în variabila de repo) și **Secret Key** (merge în pasul 3). Nu le pune în repo.
+
+## 2. Resurse
+
+```powershell
+cd D:\Claude\website-vlad\worker
+npm ci
+npx wrangler login
+npx wrangler d1 create vlad-semnare
+```
+
+Comanda afișează un `database_id`. Pune-l în `worker/wrangler.toml`, în locul `00000000-0000-0000-0000-000000000000`. Nu e secret: se comite normal, printr-un PR.
+
+```powershell
+npx wrangler r2 bucket create vlad-semnare-files
+npx wrangler d1 migrations apply vlad-semnare --remote
+```
+
+Migrarea cere confirmare (`y`).
+
+## 3. Secrete
+
+Trei secrete, setate cu `wrangler secret put`. Nu intră niciodată în repo. Valorile trec doar prin clipboard, nu prin fișiere sau istoricul shell-ului.
+
+**PEPPER** (32 de octeți aleatori, hex):
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); Set-Clipboard (-join ($b | ForEach-Object { $_.ToString('x2') }))
+npx wrangler secret put PEPPER      # lipește (Ctrl+V) la prompt
+```
+
+Nu-l regenera după lansare: toate linkurile și sesiunile existente se invalidează.
+
+**ADMIN_PASSWORD_SHA256** (hash-ul unei parole de 32 de caractere):
+
+```powershell
+$b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+$pw = [Convert]::ToBase64String($b).Replace('+','-').Replace('/','_')
+Set-Clipboard $pw        # lipește parola în managerul de parole al lui Vlad, acum
+Read-Host "Parola e salvată? Enter"
+Set-Clipboard (-join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($pw)) | ForEach-Object { $_.ToString('x2') }))
+npx wrangler secret put ADMIN_PASSWORD_SHA256      # lipește hash-ul
+Remove-Variable pw; Set-Clipboard $null
+```
+
+Parola ajunge la Vlad doar prin managerul de parole (intrare partajată sau transfer din manager), niciodată pe WhatsApp, SMS sau e-mail. Dezactivează istoricul clipboardului (Win+V) dacă e pornit, sau șterge-l după.
+
+**TURNSTILE_SECRET**: Secret Key din pasul 1.
+
+```powershell
+Set-Clipboard "<TURNSTILE_SECRET_KEY>"
+npx wrangler secret put TURNSTILE_SECRET
+Set-Clipboard $null
+```
+
+La prima rulare Wrangler întreabă dacă creează Worker-ul `vlad-semnare` pentru secrete: răspunde `y`. Verificare: `npx wrangler secret list` trebuie să arate cele trei nume.
+
+**Rotirea parolei de admin**: repetă blocul ADMIN_PASSWORD_SHA256 cu parolă nouă, apoi închide sesiunile deschise (altfel rămân valabile până la 30 de zile):
+
+```powershell
+npx wrangler d1 execute vlad-semnare --remote --command "DELETE FROM sessions"
+```
+
+## 4. Deploy
+
+```powershell
+npm run deploy
+```
+
+La prima rulare Wrangler cere să înregistrezi un subdomeniu `workers.dev`. Rezultatul: `https://vlad-semnare.<SUBDOMENIU>.workers.dev` = `<WORKERS_DEV_URL>`. Verifică în browser: deschide `<WORKERS_DEV_URL>/` și vezi `{"error":"not_found","mesaj":"Resursa nu există."}` (404 JSON, e normal).
+
+Apoi, în GitHub, repo `calinnedelcu/website-vlad` → Settings → Secrets and variables → Actions → **Variables** → New repository variable:
+
+- `NEXT_PUBLIC_API_URL` = `<WORKERS_DEV_URL>` (fără slash la final)
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = Site Key din Turnstile
+
+Variabilele se citesc la build, deci reface publicarea: Actions → „Deploy pe GitHub Pages" → Run workflow (branch `main`). Rulează și sincronizarea portofoliului, e normal. `main` trebuie să conțină deja PR-ul `feat/admin-semnare` (cu `database_id` completat).
+
+## 5. Verificări înainte de lansare
+
+Cu date false, pe telefon real (Android și iPhone):
+
+1. Dintr-o pagină de proprietate de pe telefon, trimite o cerere de vizionare. Apare în `/admin/`.
+2. Din admin, creează o fișă de vizionare și o rezervare de vânzare.
+3. Deschide linkurile (toate semnătarele, inclusiv proprietarul la rezervare) pe telefon și semnează cu degetul.
+4. Descarcă PDF-ul din ambele linkuri de semnare.
+5. Creează un document de test, anulează-l, apoi șterge-l. Deschide linkul vechi: mesaj clar, nu pagină goală.
+6. Apasă „Export" în admin și deschide ZIP-ul (JSON, PDF-uri, imagini de semnătură).
+7. CPU (limita Free: 10 ms). Într-un terminal pornește `npx wrangler tail vlad-semnare --format json`, apoi: un `POST /sign/<token>` cu semnătură de ~250 KB și un `GET /sign/<token>/document` rece (primul după pauză) pentru un document cu două semnături. În evenimentele JSON caută `cpuTime`; dacă n-o găsești, vezi Dashboard → Workers & Pages → vlad-semnare → Metrics (CPU time). Dacă vreunul depășește 10 ms, oprește lansarea și deschide un bug.
+8. Șterge din admin toate documentele și cererile de test.
+
+## 6. Poarta de lansare (go-live gate)
+
+Folosirea reală începe abia după ce agenția aprobă cele trei texte (fișa de vizionare, rezervarea de vânzare, rezervarea de închiriere) și stabilește perioada de păstrare. Apoi:
+
+- perioada se scrie în `src/app/confidentialitate/page.tsx` (constanta `PERIOD`, acum `[se stabilește de agenție]`);
+- dacă textele se schimbă, versiunea nouă a șablonului devine `@1`; tot ce s-a creat înainte e date de test și se șterge.
+
+De lămurit cu Vlad și agenția:
+
+1. Perioada de păstrare a datelor.
+2. Pagina de confidențialitate: destinatari, scop și temei legal pentru documentele semnate.
+3. Fișa de vizionare (art. 5) spune încă „perioadă nelimitată": trebuie aliniată cu perioada aleasă.
+4. „art. 969 Codul Civil" (ambele rezervări) e din vechiul cod; în cel nou e art. 1270.
+5. „RON/EURO/USD": trebuie ales unul singur.
+6. Greșelile copiate întocmai de pe hârtie: „promiteNT", „Promnisiunii", „REZENTUL", „3(TREI) PAGINI". Se corectează sau rămân identice cu hârtia.
+7. „cetățean român/" din original a devenit câmpul „cetățenie".
+8. Antetul agenției e „S.C. TRIMBITASU COMEDY ESTATE S.R.L." și „J40\22328\2022", exact ca pe documentele pe hârtie. Confirmă că așa e corect.
+
+## 7. Backup
+
+- **D1 Time Travel**: orice moment din ultimele 7 zile (Free). Află bookmark-ul și restaurează:
+
+  ```powershell
+  npx wrangler d1 time-travel info vlad-semnare --timestamp "2026-12-14T10:00:00Z"
+  npx wrangler d1 time-travel restore vlad-semnare --timestamp "2026-12-14T10:00:00Z"
+  ```
+
+  (sau `--bookmark <BOOKMARK>`). Restaurarea înlocuiește tot D1; comanda arată bookmark-ul dinainte, ca să poți reveni. Nu acoperă R2 (imaginile de semnătură).
+- **Export lunar**: Vlad apasă „Export" în `/admin/` o dată pe lună și păstrează ZIP-ul (`export-AAAA-LL-ZZ.zip`) undeva controlat de el, nu în repo. E singurul backup dincolo de cele 7 zile și singurul care acoperă R2.
+- Opțional, doar baza de date: `npx wrangler d1 export vlad-semnare --remote --output <FIȘIER>.sql`. Conține date personale: nu-l lăsa în repo.
+
+## 8. Oprire și rollback
+
+- **Oprește funcțiile din site**: șterge variabilele `NEXT_PUBLIC_API_URL` și `NEXT_PUBLIC_TURNSTILE_SITE_KEY` din GitHub (Variables), apoi rulează din nou „Deploy pe GitHub Pages". Fără `NEXT_PUBLIC_API_URL`, site-ul arată ca înainte: fără buton de cerere, `/admin/` zice „indisponibil". Linkurile de semnare deja trimise nu mai merg din site, dar datele rămân în D1.
+- **Rollback Worker**: `npx wrangler rollback` (alegi versiunea din listă) sau `npx wrangler rollback <VERSION_ID> --message "motiv"`. Nu schimbă schema D1 și nu atinge secretele.
