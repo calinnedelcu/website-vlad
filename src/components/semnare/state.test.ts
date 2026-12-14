@@ -6,6 +6,7 @@ import {
   fieldErrors,
   isTransient,
   signatureProblem,
+  nextTransient,
   stateOfInfo,
   submitHint,
   submitOutcome,
@@ -106,6 +107,16 @@ describe("submitOutcome", () => {
     expect(submitOutcome(err(409, "text_diferit"), false).kind).toBe("message");
   });
 
+  it("the transient flag resets on a 4xx, so a later first-attempt deja_semnat is terminal", () => {
+    let flag = nextTransient(false, err(0, "retea")); // POST lost
+    expect(flag).toBe(true);
+    flag = nextTransient(flag, err(500, "eroare")); // retry also transient
+    expect(flag).toBe(true);
+    flag = nextTransient(flag, err(409, "text_diferit")); // retry got a 4xx: first POST was not stored
+    expect(flag).toBe(false);
+    expect(submitOutcome(err(409, "deja_semnat"), flag).kind).toBe("terminal");
+  });
+
   it("isTransient: network error and 5xx only", () => {
     expect(isTransient(err(0, "retea"))).toBe(true);
     expect(isTransient(err(500, "eroare"))).toBe(true);
@@ -145,8 +156,8 @@ describe("signature feedback", () => {
   });
 
   it("submitHint names the first thing that is missing", () => {
-    const base = { fieldsValid: true, consent: true, points: 30, png };
-    expect(submitHint({ ...base, fieldsValid: false })).toMatch(/câmpurile/);
+    const base = { invalidField: null, consent: true, points: 30, png };
+    expect(submitHint({ ...base, invalidField: "Telefon" })).toBe("Corectează câmpul: Telefon.");
     expect(submitHint({ ...base, consent: false })).toMatch(/acord/);
     expect(submitHint({ ...base, points: 0, png: null })).toMatch(/Semnează/);
     expect(submitHint(base)).toBeNull();

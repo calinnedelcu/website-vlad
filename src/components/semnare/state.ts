@@ -111,9 +111,12 @@ export function signatureProblem(points: number, png: string | null): string | n
   return null;
 }
 
+/** Flag for "an earlier POST failed transiently" after another failed attempt: only a transient error keeps it. */
+export const nextTransient = (_prev: boolean, e: unknown): boolean => isTransient(e);
+
 /** One line next to the disabled button: the first thing still missing, null when ready. */
-export function submitHint(s: { fieldsValid: boolean; consent: boolean; points: number; png: string | null }): string | null {
-  if (!s.fieldsValid) return "Completează corect câmpurile marcate mai sus.";
+export function submitHint(s: { invalidField: string | null; consent: boolean; points: number; png: string | null }): string | null {
+  if (s.invalidField) return `Corectează câmpul: ${s.invalidField}.`;
   if (!s.consent) return "Bifează acordul de mai sus.";
   if (signatureProblem(s.points, s.png)) return signatureProblem(s.points, s.png);
   if (!signatureOk(s.points, s.png)) return "Semnează în câmpul de mai sus.";

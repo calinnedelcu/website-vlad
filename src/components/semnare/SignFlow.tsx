@@ -20,6 +20,7 @@ import {
   describeError,
   fieldErrors,
   isTransient,
+  nextTransient,
   signatureProblem,
   stateOfInfo,
   submitHint,
@@ -186,13 +187,15 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
   };
   const errors = parsed.success ? {} : fieldErrors(parsed.error.issues);
   const sigProblem = signatureProblem(sig.points, sig.png);
-  const hint = submitHint({ fieldsValid: parsed.success, consent, points: sig.points, png: sig.png });
+  const firstBad = template.signerKeys.find((k) => errors[k]);
+  const hint = submitHint({ invalidField: firstBad ? LABEL[firstBad] : null, consent, points: sig.points, png: sig.png });
   const ready = parsed.success && consent && signatureOk(sig.points, sig.png) && !busy;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!parsed.success || !sig.png || !ready || inflight.current) return;
     inflight.current = true;
+    let earlier = transient.current; // an earlier POST failed transiently
     setBusy(true);
     setError(null);
     try {
@@ -205,14 +208,15 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
           break;
         } catch (e) {
           if (!isTransient(e)) throw e;
-          transient.current = true;
+          earlier = true;
           if (attempt > 0) throw e;
           await sleep(1500);
         }
       }
       onDone({ s: complete ? "complete" : "waiting" });
     } catch (err) {
-      const o = submitOutcome(err, transient.current);
+      const o = submitOutcome(err, earlier);
+      transient.current = nextTransient(earlier, err); // a 4xx means nothing of ours was stored
       if (o.kind === "success") {
         const complete = await getSign(token).then((i) => i.complete, () => false);
         onDone({ s: complete ? "complete" : "waiting" });
