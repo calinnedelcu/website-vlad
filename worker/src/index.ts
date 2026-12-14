@@ -1,4 +1,5 @@
 import { error, HttpError, withCors } from "./http";
+import { adminRoute } from "./routes/admin";
 import { createRequest } from "./routes/requests";
 
 export interface Env {
@@ -15,6 +16,7 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     if (req.method !== "POST") return error(405, "method_not_allowed", "Metodă nepermisă.");
     return createRequest(req, env);
   }
+  if (url.pathname.startsWith("/admin/")) return adminRoute(req, env, url);
   return error(404, "not_found", "Resursa nu există.");
 }
 

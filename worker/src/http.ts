@@ -28,7 +28,7 @@ export function withCors(req: Request, res: Response, env: Pick<Env, "ALLOWED_OR
   const origin = req.headers.get("Origin");
   if (origin && env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).includes(origin)) {
     out.headers.set("Access-Control-Allow-Origin", origin);
-    out.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    out.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     out.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
     out.headers.set("Access-Control-Max-Age", "86400");
   }

@@ -57,7 +57,7 @@ CREATE TABLE events (
   document_id TEXT REFERENCES documents(id),
   request_id TEXT REFERENCES requests(id),
   signer_id TEXT REFERENCES signers(id),
-  type TEXT NOT NULL CHECK (type IN ('request_received', 'created', 'link_opened', 'signed', 'cancelled', 'link_regenerated', 'deleted')),
+  type TEXT NOT NULL CHECK (type IN ('request_received', 'created', 'link_opened', 'signed', 'cancelled', 'link_regenerated', 'deleted', 'request_updated')),
   at TEXT NOT NULL,
   meta TEXT
 );

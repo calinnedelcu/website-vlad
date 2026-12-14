@@ -1,0 +1,265 @@
+import { z } from "zod";
+import type {
+  DocDetail,
+  DocEvent,
+  DocSigner,
+  DocSummary,
+} from "../../../src/lib/documente/api-types";
+import { dealFieldsSchema, signerFieldsSchema } from "../../../src/lib/documente/schema";
+import { getTemplate, normalizeText, type DocKind, type SignerRole } from "../../../src/lib/documente";
+import { hashToken, newToken } from "../crypto";
+import { HttpError, json, readJson } from "../http";
+import type { Env } from "../index";
+
+const MAX_BODY = 32 * 1024;
+const LINK_MS = 7 * 86400_000;
+const KINDS = ["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere"] as const;
+
+type Row = Record<string, string | number | null>;
+
+const norm = (min: number, max: number) =>
+  z.string().transform(normalizeText).pipe(z.string().min(min).max(max));
+
+const createSchema = z.object({
+  kind: z.enum(KINDS),
+  requestId: z.string().min(1).max(100).optional(),
+  propertySlug: norm(1, 120).optional(),
+  propertyTitle: norm(1, 300),
+  deal: z.record(z.string(), z.unknown()),
+  prefill: z
+    .object({ client: z.record(z.string(), z.unknown()), proprietar: z.record(z.string(), z.unknown()) })
+    .partial()
+    .strict()
+    .optional(),
+});
+
+const notFound = () => new HttpError(404, "not_found", "Documentul nu există.");
+const invalid = (mesaj = "Datele trimise nu sunt valide.") => new HttpError(400, "invalid", mesaj);
+const expiryFromNow = () => new Date(Date.now() + LINK_MS).toISOString();
+
+export async function createDocument(req: Request, env: Env): Promise<Response> {
+  const parsed = createSchema.safeParse(await readJson<unknown>(req, MAX_BODY));
+  if (!parsed.success) throw invalid();
+  const d = parsed.data;
+  const kind: DocKind = d.kind;
+  const template = getTemplate(kind);
+
+  const deal = dealFieldsSchema(kind).safeParse(d.deal);
+  if (!deal.success) throw invalid("Câmpurile documentului nu sunt valide.");
+
+  const prefill: Partial<Record<SignerRole, Record<string, string>>> = {};
+  for (const [role, fields] of Object.entries(d.prefill ?? {}) as [SignerRole, unknown][]) {
+    if (!template.roles.includes(role)) throw invalid("Rol necunoscut pentru acest document.");
+    const p = signerFieldsSchema(kind).partial().safeParse(fields);
+    if (!p.success) throw invalid("Datele semnatarului nu sunt valide.");
+    prefill[role] = p.data as Record<string, string>;
+  }
+
+  if (d.requestId) {
+    const r = await env.DB.prepare("SELECT name, phone, email FROM requests WHERE id = ?1")
+      .bind(d.requestId)
+      .first<{ name: string; phone: string; email: string }>();
+    if (!r) throw new HttpError(404, "not_found", "Cererea nu există.");
+    prefill.client = { nume: r.name, telefon: r.phone, email: r.email, ...prefill.client };
+  }
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const expiresAt = expiryFromNow();
+  const links: { role: SignerRole; token: string; expiresAt: string }[] = [];
+  const stmts = [
+    env.DB.prepare(
+      `INSERT INTO documents (id, created_at, kind, request_id, property_slug, property_title, deal_fields, status, template_version)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'trimis', ?8)`,
+    ).bind(id, now, kind, d.requestId ?? null, d.propertySlug ?? null, d.propertyTitle, JSON.stringify(deal.data), template.version),
+  ];
+  for (const role of template.roles) {
+    const token = newToken();
+    links.push({ role, token, expiresAt });
+    const fields = (role === "client" && !prefill.client ? {} : prefill[role]) ?? {};
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO signers (id, document_id, role, token_hash, expires_at, fields, state)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'unused')`,
+      ).bind(crypto.randomUUID(), id, role, await hashToken(token, env.PEPPER), expiresAt, JSON.stringify(fields)),
+    );
+  }
+  stmts.push(
+    env.DB.prepare("INSERT INTO events (document_id, type, at, meta) VALUES (?1, 'created', ?2, ?3)").bind(
+      id,
+      now,
+      JSON.stringify({ kind, requestId: d.requestId ?? null }),
+    ),
+  );
+  if (d.requestId) {
+    stmts.push(
+      env.DB.prepare("UPDATE requests SET status = 'preluat', document_id = ?2 WHERE id = ?1").bind(d.requestId, id),
+      env.DB.prepare("INSERT INTO events (request_id, type, at, meta) VALUES (?1, 'request_updated', ?2, ?3)").bind(
+        d.requestId,
+        now,
+        JSON.stringify({ status: "preluat", documentId: id }),
+      ),
+    );
+  }
+  await env.DB.batch(stmts);
+  return json({ id, links }, 201);
+}
+
+export async function listDocuments(env: Env, kind: string | null): Promise<Response> {
+  if (kind !== null && !(KINDS as readonly string[]).includes(kind)) throw invalid("Tip necunoscut.");
+  const where = kind ? "WHERE d.kind = ?1" : "WHERE ?1 IS NULL";
+  const binds = [kind];
+  const docs = await env.DB.prepare(
+    `SELECT d.id, d.kind, d.status, d.property_slug, d.property_title, d.created_at, r.name AS request_name
+     FROM documents d LEFT JOIN requests r ON r.id = d.request_id
+     ${where} ORDER BY d.created_at DESC, d.id`,
+  )
+    .bind(...binds)
+    .all<Row>();
+  const signers = await env.DB.prepare(
+    `SELECT s.document_id, s.role, s.state, s.fields FROM signers s
+     JOIN documents d ON d.id = s.document_id ${where} ORDER BY s.rowid`,
+  )
+    .bind(...binds)
+    .all<Row>();
+
+  const byDoc = new Map<string, Row[]>();
+  for (const s of signers.results) byDoc.set(s.document_id as string, [...(byDoc.get(s.document_id as string) ?? []), s]);
+
+  const documents: DocSummary[] = docs.results.map((r) => {
+    const list = byDoc.get(r.id as string) ?? [];
+    const client = list.find((s) => s.role === "client");
+    const typed = (JSON.parse((client?.fields as string) ?? "{}") as Record<string, string>).nume;
+    return {
+      id: r.id,
+      kind: r.kind,
+      status: r.status,
+      propertySlug: r.property_slug,
+      propertyTitle: r.property_title,
+      createdAt: r.created_at,
+      clientName: typed || (r.request_name as string | null) || null,
+      signers: list.map((s) => ({ role: s.role, state: s.state })),
+    } as DocSummary;
+  });
+  return json({ documents });
+}
+
+export async function documentDetail(env: Env, id: string): Promise<Response> {
+  const doc = await env.DB.prepare("SELECT * FROM documents WHERE id = ?1").bind(id).first<Row>();
+  if (!doc) throw notFound();
+  const [signers, events] = await Promise.all([
+    env.DB.prepare(
+      `SELECT id, role, state, expires_at, fields, consent_at, signed_at, signature_key, ip, user_agent, text_sha256
+       FROM signers WHERE document_id = ?1 ORDER BY rowid`,
+    )
+      .bind(id)
+      .all<Row>(),
+    env.DB.prepare("SELECT id, signer_id, type, at, meta FROM events WHERE document_id = ?1 ORDER BY id")
+      .bind(id)
+      .all<Row>(),
+  ]);
+  const detail: DocDetail = {
+    documentId: doc.id,
+    kind: doc.kind,
+    status: doc.status,
+    requestId: doc.request_id,
+    propertySlug: doc.property_slug,
+    propertyTitle: doc.property_title,
+    dealFields: JSON.parse(doc.deal_fields as string),
+    templateVersion: doc.template_version,
+    documentSha256: doc.document_sha256,
+    createdAt: doc.created_at,
+    cancelledAt: doc.cancelled_at,
+    signers: signers.results.map(
+      (s) =>
+        ({
+          id: s.id,
+          role: s.role,
+          state: s.state,
+          expiresAt: s.expires_at,
+          fields: JSON.parse(s.fields as string),
+          consentAt: s.consent_at,
+          signedAt: s.signed_at,
+          signatureKey: s.signature_key,
+          ip: s.ip,
+          userAgent: s.user_agent,
+          textSha256: s.text_sha256,
+        }) as DocSigner,
+    ),
+    events: events.results.map(
+      (e) =>
+        ({
+          id: e.id,
+          type: e.type,
+          at: e.at,
+          signerId: e.signer_id,
+          meta: e.meta ? JSON.parse(e.meta as string) : null,
+        }) as DocEvent,
+    ),
+  } as DocDetail;
+  return json(detail);
+}
+
+async function statusOf(env: Env, id: string): Promise<string> {
+  const doc = await env.DB.prepare("SELECT status FROM documents WHERE id = ?1").bind(id).first<{ status: string }>();
+  if (!doc) throw notFound();
+  return doc.status;
+}
+
+export async function cancelDocument(env: Env, id: string): Promise<Response> {
+  const status = await statusOf(env, id);
+  if (status === "semnat") throw new HttpError(409, "semnat", "Documentul este deja semnat și nu poate fi anulat.");
+  if (status === "anulat") throw new HttpError(409, "anulat", "Documentul este deja anulat.");
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE documents SET status = 'anulat', cancelled_at = ?2 WHERE id = ?1").bind(id, now),
+    env.DB.prepare("INSERT INTO events (document_id, type, at) VALUES (?1, 'cancelled', ?2)").bind(id, now),
+  ]);
+  return json({ ok: true });
+}
+
+export async function regenerateLink(env: Env, id: string, role: string): Promise<Response> {
+  const status = await statusOf(env, id);
+  const signer = await env.DB.prepare("SELECT id, state FROM signers WHERE document_id = ?1 AND role = ?2")
+    .bind(id, role)
+    .first<{ id: string; state: string }>();
+  if (!signer) throw new HttpError(404, "not_found", "Semnatarul nu există.");
+  if (status === "anulat") throw new HttpError(409, "anulat", "Documentul este anulat.");
+  if (signer.state === "signed") throw new HttpError(409, "semnat", "Semnatarul a semnat deja.");
+  const token = newToken();
+  const expiresAt = expiryFromNow();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE signers SET token_hash = ?2, expires_at = ?3 WHERE id = ?1").bind(
+      signer.id,
+      await hashToken(token, env.PEPPER),
+      expiresAt,
+    ),
+    env.DB.prepare("INSERT INTO events (document_id, signer_id, type, at) VALUES (?1, ?2, 'link_regenerated', ?3)").bind(
+      id,
+      signer.id,
+      new Date().toISOString(),
+    ),
+  ]);
+  return json({ role, token, expiresAt });
+}
+
+export async function deleteDocument(env: Env, id: string): Promise<Response> {
+  await statusOf(env, id);
+  const { results } = await env.DB.prepare("SELECT signature_key FROM signers WHERE document_id = ?1 AND signature_key IS NOT NULL")
+    .bind(id)
+    .all<{ signature_key: string }>();
+  // Objects first: deleting is idempotent, so a failed DB step can simply be retried.
+  if (results.length) await env.FILES.delete(results.map((r) => r.signature_key));
+  await env.DB.batch([
+    env.DB.prepare("UPDATE requests SET document_id = NULL WHERE document_id = ?1").bind(id),
+    env.DB.prepare("DELETE FROM events WHERE document_id = ?1").bind(id),
+    env.DB.prepare("DELETE FROM signers WHERE document_id = ?1").bind(id),
+    env.DB.prepare("DELETE FROM documents WHERE id = ?1").bind(id),
+    // No FK, no personal data: just the id, so the erasure itself stays on record.
+    env.DB.prepare("INSERT INTO events (type, at, meta) VALUES ('deleted', ?1, ?2)").bind(
+      new Date().toISOString(),
+      JSON.stringify({ documentId: id }),
+    ),
+  ]);
+  return new Response(null, { status: 204 });
+}
