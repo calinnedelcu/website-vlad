@@ -71,7 +71,7 @@ const FIELD_MESSAGE: Record<string, string> = {
   dataNasterii: "Data nașterii trebuie să fie reală, cu vârsta între 18 și 110 ani.",
   cetatenie: "Completează cetățenia.",
   domiciliu: "Completează domiciliul.",
-  telefon: "Telefon invalid (de exemplu 0712 345 678).",
+  telefon: "Telefon invalid (de exemplu 0712 345 678; din străinătate, cu prefixul țării, ex. +49 30 1234567).",
   email: "Email invalid (de exemplu nume@exemplu.ro).",
   sursa: "Sursa e prea lungă (maxim 300 de caractere).",
 };

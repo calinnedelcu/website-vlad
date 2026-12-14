@@ -3,7 +3,14 @@ import { getTemplate } from "./index";
 import { normalizeText } from "./text";
 import type { DocKind } from "./types";
 
-const PHONE = /^\+?[0-9 ]{9,15}$/;
+/** A Romanian mobile (071-079) or landline (02x, 03x), or a foreign number with its country code. Spaces, dots, dashes and "(0)" are allowed. */
+export function isValidPhone(input: string): boolean {
+  const d = input.replace(/\(0\)/g, "").replace(/[\s.\-()]/g, "");
+  const intl = /^(?:\+|00)(\d+)$/.exec(d);
+  const ro = intl ? (intl[1].startsWith("40") ? `0${intl[1].slice(2)}` : null) : d;
+  if (ro !== null) return /^0(?:7[1-9]|[23][1-9])\d{7}$/.test(ro);
+  return /^[1-9]\d{6,14}$/.test(intl![1]);
+}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const IBAN = /^RO\d{2}[A-Z]{4}[A-Z0-9]{16}$/;
 
@@ -12,7 +19,7 @@ const text = (min: number, max: number) =>
   z.string().transform(normalizeText).pipe(z.string().min(min).max(max));
 
 const short = text(1, 300);
-const phone = z.string().transform(normalizeText).pipe(z.string().regex(PHONE));
+const phone = z.string().transform(normalizeText).pipe(z.string().max(40).refine(isValidPhone));
 const email = z.string().transform(normalizeText).pipe(z.string().max(300).regex(EMAIL));
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);

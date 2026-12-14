@@ -13,7 +13,7 @@ export interface FormValues {
 
 const MESSAGE: Record<string, string> = {
   nume: "Scrie numele complet.",
-  telefon: "Număr de telefon invalid (ex. 0722 123 456).",
+  telefon: "Număr de telefon invalid (ex. 0722 123 456; din străinătate, cu prefixul țării, ex. +49 30 1234567).",
   email: "Adresă de email invalidă.",
   mesaj: "Mesajul e prea lung (maximum 1000 de caractere).",
   consent: "Bifează acordul ca să trimiți cererea.",

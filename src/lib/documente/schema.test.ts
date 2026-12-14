@@ -53,6 +53,38 @@ describe("signerFieldsSchema", () => {
     expect(r.nume).toBe("Ștefan Țurcanu");
   });
 
+  it("accepts only phone numbers that can exist", () => {
+    const ok = (telefon: string) => signerFieldsSchema("rezervare_vanzare").safeParse({ ...client, telefon }).success;
+    for (const t of [
+      "0722 123 456",
+      "0722123456",
+      "0712.345.678",
+      "0722-123-456",
+      "+40 722 123 456",
+      "0040722123456",
+      "+40 (0)722 123 456",
+      "021 123 4567",
+      "0364 123 456",
+      "+49 30 1234567",
+      "+1 212 555 0199",
+    ])
+      expect(ok(t), t).toBe(true);
+    for (const t of [
+      "123456789",
+      "0000000000",
+      "0722 123 45",
+      "07221234567",
+      "0612345678",
+      "0702123456",
+      "+40 722 123",
+      "+40 612 345 678",
+      "+0722123456",
+      "+49 123",
+      "07221234a6",
+    ])
+      expect(ok(t), t).toBe(false);
+  });
+
   it("validates phone, email and name length", () => {
     const s = signerFieldsSchema("rezervare_vanzare");
     expect(s.safeParse({ ...client, telefon: "12345" }).success).toBe(false);
