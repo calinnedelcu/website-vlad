@@ -31,5 +31,18 @@ jobs:
 
       - run: npm run lint
 
+      - name: Teste site
+        run: npm test
+
+      # Testele Worker-ului rulează local (Miniflare), fără secrete și fără
+      # apeluri către Cloudflare: Turnstile e simulat în teste.
+      - name: Teste Worker
+        working-directory: worker
+        run: |
+          npm ci
+          npx vitest run
+          npx tsc -p . --noEmit
+
+      # Fără NEXT_PUBLIC_API_URL: build-ul trebuie să treacă și așa (forkuri, PR-uri).
       - name: Build static
         run: npm run build

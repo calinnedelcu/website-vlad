@@ -1,7 +1,9 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { site } from "@/lib/site";
+import { hidesStickyContact } from "./hiddenPaths";
 
 /**
  * Bară de contact fixată jos, doar pe mobil.
@@ -11,6 +13,7 @@ import { site } from "@/lib/site";
  */
 export function StickyContact() {
   const [visible, setVisible] = useState(false);
+  const hidden = hidesStickyContact(usePathname());
 
   useEffect(() => {
     const onScroll = () => setVisible(window.scrollY > window.innerHeight * 0.8);
@@ -18,6 +21,8 @@ export function StickyContact() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  if (hidden) return null;
 
   return (
     <div

@@ -10,15 +10,17 @@ import { site } from "@/lib/site";
 export const dynamic = "force-static";
 
 /**
- * Nimic de ascuns: tot site-ul e public și vrem să fie găsit.
+ * Tot site-ul public vrem să fie găsit; ascundem doar administrarea și paginile
+ * de semnare (linkuri private, cu token în adresă). Rostul principal al
+ * fișierului rămâne să spună unde e sitemap-ul — altfel motorul îl găsește doar
+ * dacă îl ghicește sau dacă i-l dai tu de mână în Search Console.
  *
- * Rostul fișierului nu e să interzică ceva, ci să spună unde e sitemap-ul —
- * altfel motorul îl găsește doar dacă îl ghicește sau dacă i-l dai tu de mână
- * în Search Console.
+ * Pagina are și `noindex`; robots.txt singur nu ascunde o adresă care a fost
+ * deja distribuită.
  */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/" },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin/", "/semneaza/"] },
     sitemap: `${site.url}/sitemap.xml`,
   };
 }

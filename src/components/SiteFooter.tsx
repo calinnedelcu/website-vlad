@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { realSocial, site } from "@/lib/site";
 
 /**
@@ -90,7 +91,12 @@ export function SiteFooter() {
           <p>
             © {new Date().getFullYear()} {site.name}
           </p>
-          <p>Suprafețele sunt aproximative. Prețurile nu includ taxele notariale.</p>
+          <p>
+            Suprafețele sunt aproximative. Prețurile nu includ taxele notariale.{" "}
+            <Link href="/confidentialitate/" className="link-underline">
+              Confidențialitate
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

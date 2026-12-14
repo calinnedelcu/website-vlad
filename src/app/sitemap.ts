@@ -41,6 +41,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: url("/proprietati/"), lastModified: schimbat, changeFrequency: "daily", priority: 0.9 },
     { url: url("/tranzactii/"), lastModified: schimbat, changeFrequency: "monthly", priority: 0.6 },
     { url: url("/contact/"), changeFrequency: "yearly", priority: 0.5 },
+    { url: url("/confidentialitate/"), changeFrequency: "yearly", priority: 0.2 },
   ];
 
   const anunturi: MetadataRoute.Sitemap = properties.map((p) => ({

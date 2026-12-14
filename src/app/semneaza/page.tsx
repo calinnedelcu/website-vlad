@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 /** Pagina de semnare: tokenul vine în `?t=`, deci se citește în browser (Suspense cerut de exportul static). */
 export default function SemneazaPage() {
   return (
-    <section className="bg-paper text-ink px-5 py-12 md:px-10 md:py-16">
+    <section className="bg-paper text-ink px-5 pt-28 pb-16 md:px-10">
       <div className="mx-auto w-full max-w-[44rem]">
         <Suspense fallback={<p role="status">Se încarcă documentul…</p>}>
           <SignFlow />
