@@ -170,6 +170,7 @@ export interface SignBody {
   textSha256: string;
 }
 export interface SignedDocument {
+  documentId: string;
   kind: DocKind;
   templateVersion: string;
   deal: Record<string, string>;

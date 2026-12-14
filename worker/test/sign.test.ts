@@ -170,13 +170,14 @@ describe("POST /sign/:token", () => {
   });
 
   it("serves /document once complete, to either signer", async () => {
-    const { tokens } = await createSale();
+    const { id, tokens } = await createSale();
     await sign(tokens.client, "client", person("Ion Popescu"));
     await sign(tokens.proprietar, "proprietar", person("Maria Ionescu"));
     for (const t of [tokens.client, tokens.proprietar]) {
       const res = await call(`/sign/${t}/document`);
       expect(res.status).toBe(200);
       const b = (await res.json()) as {
+        documentId: string;
         kind: string;
         templateVersion: string;
         deal: unknown;
@@ -184,6 +185,7 @@ describe("POST /sign/:token", () => {
         signers: { role: string; fields: { nume: string }; signedAt: string; ip: string; telefon: string }[];
         signatures: Record<string, string>;
       };
+      expect(b.documentId).toBe(id);
       expect(b.kind).toBe("rezervare_vanzare");
       expect(b.documentSha256).toHaveLength(64);
       expect(b.signers.map((s) => s.role).sort()).toEqual(["client", "proprietar"]);

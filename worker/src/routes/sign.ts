@@ -268,6 +268,7 @@ export async function getSignDocument(env: Env, token: string): Promise<Response
     signatures[s.role] = toBase64(new Uint8Array(await obj.arrayBuffer()));
   }
   return json({
+    documentId: link.documentId,
     kind: link.kind,
     templateVersion: link.templateVersion,
     deal: link.deal,
