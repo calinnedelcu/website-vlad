@@ -91,7 +91,8 @@ export interface RequestInput {
   mesaj?: string;
   consent: true;
   turnstileToken: string;
-  website: "";
+  /** Honeypot: always "" from a human; the Worker rejects anything else. */
+  website: string;
 }
 export const createRequest = (input: RequestInput) => call<{ ok: true }>("/requests", { method: "POST", body: input });
 

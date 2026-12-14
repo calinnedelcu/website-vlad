@@ -53,6 +53,7 @@ export function RequestForm({ slug, title }: { slug: string; title: string }) {
   const box = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
   const inflight = useRef(false);
+  const honeypot = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open || done || !SITE_KEY) return;
@@ -90,7 +91,7 @@ export function RequestForm({ slug, title }: { slug: string; title: string }) {
     setBusy(true);
     setError(null);
     try {
-      await createRequest(buildRequest(values, token, { slug, title }));
+      await createRequest(buildRequest(values, token, { slug, title }, honeypot.current?.value ?? ""));
       setDone(true);
     } catch (err) {
       const d = describeSubmitError(err);
@@ -176,7 +177,7 @@ export function RequestForm({ slug, title }: { slug: string; title: string }) {
       </label>
 
       {/* Capcană pentru roboți: ascuns oamenilor, trimis mereu gol. */}
-      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" defaultValue="" />
+      <input ref={honeypot} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" defaultValue="" />
 
       <div>
         <label className="flex items-start gap-3 text-sm">

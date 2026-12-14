@@ -32,6 +32,9 @@ describe("validateRequest", () => {
 });
 
 describe("buildRequest", () => {
+  it("sends what a bot typed into the honeypot, so the Worker can refuse it", () => {
+    expect(buildRequest(ok, "tok", { slug: "s", title: "T" }, "http://spam.example").website).toBe("http://spam.example");
+  });
   it("always sends the empty honeypot, consent true and the token; drops an empty message", () => {
     const r = buildRequest(ok, "tok", { slug: "s", title: "T" });
     expect(r).toMatchObject({ website: "", consent: true, turnstileToken: "tok", propertySlug: "s", propertyTitle: "T" });

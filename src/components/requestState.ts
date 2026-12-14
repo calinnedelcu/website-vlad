@@ -20,8 +20,8 @@ const MESSAGE: Record<string, string> = {
   turnstile: "Verificarea anti-spam nu s-a terminat. Așteaptă o clipă sau bifează căsuța de verificare, apoi apasă din nou „Trimite cererea”.",
 };
 
-/** The body the Worker expects. The honeypot `website` is always sent, empty; an empty message is left out. */
-export function buildRequest(v: FormValues, turnstileToken: string, p: { slug: string; title: string }) {
+/** The body the Worker expects. The honeypot `website` is sent as typed (humans never see it, so it is ""); an empty message is left out. */
+export function buildRequest(v: FormValues, turnstileToken: string, p: { slug: string; title: string }, website = "") {
   const mesaj = v.mesaj.trim();
   return {
     kind: v.kind,
@@ -33,7 +33,7 @@ export function buildRequest(v: FormValues, turnstileToken: string, p: { slug: s
     ...(mesaj ? { mesaj } : {}),
     consent: v.consent as true,
     turnstileToken,
-    website: "" as const,
+    website,
   } satisfies RequestInput;
 }
 
