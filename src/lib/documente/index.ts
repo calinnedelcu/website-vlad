@@ -1,6 +1,7 @@
 import { fisaVizionare } from "./templates/fisa-vizionare";
 import { rezervareInchiriere } from "./templates/rezervare-inchiriere";
 import { rezervareVanzare } from "./templates/rezervare-vanzare";
+import { rezervareVanzareV2 } from "./templates/vechi/rezervare-vanzare-v2";
 import type { DocKind, Template } from "./types";
 
 export const templates: Record<DocKind, Template> = {
@@ -11,6 +12,14 @@ export const templates: Record<DocKind, Template> = {
 
 export function getTemplate(kind: DocKind): Template {
   return templates[kind];
+}
+
+/** Earlier versions kept so documents signed on them still render. Add one here before changing a template's text. */
+const older: Template[] = [rezervareVanzareV2];
+
+/** The template a document was made with, current or older; undefined when that version is not kept. */
+export function templateByVersion(version: string): Template | undefined {
+  return [...Object.values(templates), ...older].find((t) => t.version === version);
 }
 
 export * from "./types";

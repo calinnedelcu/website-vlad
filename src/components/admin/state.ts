@@ -30,6 +30,7 @@ export const DEAL_LABEL: Record<string, string> = {
   taxaRezervareLitere: "Taxa de rezervare, în litere",
   restPlata: "Rest de plată (EUR)",
   restPlataLitere: "Rest de plată, în litere",
+  sursaPlata: "Sursa plății (restul de plată)",
   sumaLaSemnare: "Suma la semnare (EUR)",
   sumaLaSemnareLitere: "Suma la semnare, în litere",
   rezervareDela: "Rezervare de la data",

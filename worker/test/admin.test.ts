@@ -127,7 +127,7 @@ describe("documents", () => {
     expect(rows.results.every((r) => r.state === "unused")).toBe(true);
     expect(rows.results.some((r) => b.links.some((l) => l.token === r.token_hash))).toBe(false);
     const doc = await env.DB.prepare("SELECT status, template_version FROM documents WHERE id = ?").bind(b.id).first();
-    expect(doc).toEqual({ status: "trimis", template_version: "rezervare_vanzare@2" });
+    expect(doc).toEqual({ status: "trimis", template_version: "rezervare_vanzare@3" });
   });
 
   it("creates a viewing sheet with one signer", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canonicalText, renderBlocks, sha256Hex } from "./canonical";
-import { getTemplate, templates } from "./index";
+import { getTemplate, templateByVersion, templates } from "./index";
 import { normalizeText } from "./text";
 import type { DocData, DocKind, SignerFields } from "./types";
 
@@ -62,8 +62,24 @@ describe("documente", () => {
     expect(text).not.toMatch(/[şţŞŢ]/);
   });
 
+  it("kept older templates are clean Romanian text, not mis-decoded bytes", () => {
+    const text = templateByVersion("rezervare_vanzare@2")!.blocks.map((b) => b.text).join("\n");
+    expect(text).toContain("PĂRȚILE");
+    expect(text).not.toMatch(/[ÃÄÈÅ]/);
+  });
+
   it("version prefix", () => {
     expect(canonicalText(filled("rezervare_inchiriere")).startsWith("rezervare_inchiriere@2\n")).toBe(true);
+  });
+
+  it("the sale reservation states where the rest of the price comes from", () => {
+    const d = filled("rezervare_vanzare");
+    d.deal.restPlata = "90000";
+    d.deal.sursaPlata = "credit imobiliar";
+    const text = canonicalText(d);
+    expect(text.startsWith("rezervare_vanzare@3\n")).toBe(true);
+    expect(text).toContain("90000 (X) EURO din credit imobiliar, prin virament bancar");
+    expect(text).not.toContain("parte din surse proprii, parte din accesarea");
   });
 
   it("renderBlocks keeps block types", () => {

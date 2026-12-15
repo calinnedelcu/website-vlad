@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { signerFieldsSchema } from "../../../src/lib/documente/schema";
-import { canonicalText, getTemplate, sha256Hex, type DocKind, type SignerRole } from "../../../src/lib/documente";
+import { canonicalText, getTemplate, sha256Hex, templateByVersion, type DocKind, type SignerRole } from "../../../src/lib/documente";
 import { hashToken } from "../crypto";
 import { HttpError, json, readJson } from "../http";
 import type { Env } from "../index";
@@ -86,7 +86,7 @@ async function signersOf(env: Env, documentId: string): Promise<SignerRow[]> {
 }
 
 function fullText(link: Link, byRole: Partial<Record<SignerRole, Fields>>): Promise<string> {
-  const template = getTemplate(link.kind);
+  const template = templateByVersion(link.templateVersion) ?? getTemplate(link.kind);
   return sha256Hex(canonicalText({ template, deal: link.deal, signers: byRole as never }));
 }
 
@@ -95,7 +95,7 @@ const fieldsByRole = (rows: SignerRow[]) =>
 
 /**
  * Hash of a `semnat` document, computed and stored if a crash or race left it NULL.
- * Null (and nothing stored) when the document was made with another template version: the current
+ * Null (and nothing stored) when the document's template version is no longer kept: any other
  * template would produce a hash of text nobody signed.
  */
 export async function ensureDocumentHash(
@@ -106,7 +106,7 @@ export async function ensureDocumentHash(
     .bind(link.documentId)
     .first<{ document_sha256: string | null }>();
   if (stored?.document_sha256) return stored.document_sha256;
-  if (link.templateVersion !== getTemplate(link.kind).version) return null;
+  if (!templateByVersion(link.templateVersion)) return null;
   const hash = await fullText(link as Link, fieldsByRole(await signersOf(env, link.documentId)));
   await env.DB.prepare("UPDATE documents SET document_sha256 = ?2 WHERE id = ?1 AND document_sha256 IS NULL")
     .bind(link.documentId, hash)

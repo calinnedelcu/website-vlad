@@ -94,7 +94,7 @@ describe("GET /sign/:token", () => {
     expect(await res.json()).toEqual({
       role: "client",
       kind: "rezervare_vanzare",
-      templateVersion: "rezervare_vanzare@2",
+      templateVersion: "rezervare_vanzare@3",
       deal,
       fields: {},
       otherSigned: false,
