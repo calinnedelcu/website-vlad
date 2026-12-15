@@ -51,12 +51,6 @@ describe("documente", () => {
     expect(canonicalText(d, "client")).toContain("Ștefan Țurcanu");
   });
 
-  // Both reservations ask for CNP and ID on purpose (decided 2026-12-15/16); the viewing sheet must not.
-  it.each(kinds.filter((k) => k === "fisa_vizionare"))("no CNP or ID wording (%s)", (kind) => {
-    const text = getTemplate(kind).blocks.map((b) => b.text).join("\n");
-    expect(text).not.toMatch(/\bCNP\b|\bseria\b|\bC\.I\.|\bCI\b/);
-  });
-
   it.each(kinds)("template text has no cedilla letters (%s)", (kind) => {
     const text = getTemplate(kind).blocks.map((b) => b.text).join("\n");
     expect(text).not.toMatch(/[şţŞŢ]/);
@@ -90,5 +84,18 @@ describe("documente", () => {
 
   it("sha256Hex is the standard SHA-256", async () => {
     expect(await sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  });
+});
+
+describe("viewing sheet versions", () => {
+  it("@2 asks for CNP and ID, and @1 stays readable with the birthdate", () => {
+    const now = getTemplate("fisa_vizionare");
+    expect(now.version).toBe("fisa_vizionare@2");
+    const text = canonicalText({ template: now, deal: { adresa: "Str. X 1" }, signers: {} });
+    expect(text).not.toContain("Data nașterii");
+    const v1 = templateByVersion("fisa_vizionare@1");
+    expect(v1?.signerKeys).toContain("dataNasterii");
+    expect(v1?.blocks.map((b) => b.text).join("\n")).toMatch(/PĂRȚILE|Data nașterii/);
+    expect(JSON.stringify(v1)).not.toMatch(/[ÃÄÈÅ]/);
   });
 });

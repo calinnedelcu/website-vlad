@@ -23,34 +23,13 @@ const request = {
   website: "",
 };
 
-function yearsAgo(n: number, dayOffset = 0): string {
-  const d = new Date();
-  d.setUTCFullYear(d.getUTCFullYear() - n);
-  d.setUTCDate(d.getUTCDate() + dayOffset);
-  return d.toISOString().slice(0, 10);
-}
-
 const without = (o: Record<string, string>, key: string): Record<string, string> => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
-/** The viewing sheet is the only document that still asks for the birthdate. */
-const viewer: Record<string, string> = { nume: "Ion Popescu", dataNasterii: "1990-05-17", telefon: "+40 722 123 456", email: "ion@example.com" };
+/** The viewing sheet: CNP and ID like the reservations, without address or citizenship. */
+const viewer: Record<string, string> = { nume: "Ion Popescu", cnp: client.cnp, actIdentitate: client.actIdentitate, telefon: "+40 722 123 456", email: "ion@example.com" };
 
 describe("signerFieldsSchema", () => {
   it("accepts a valid client", () => {
     expect(signerFieldsSchema("rezervare_vanzare").safeParse(client).success).toBe(true);
-  });
-
-  it("rejects age 17 and accepts exactly 18", () => {
-    const s = signerFieldsSchema("fisa_vizionare");
-    expect(s.safeParse({ ...viewer, dataNasterii: yearsAgo(17) }).success).toBe(false);
-    expect(s.safeParse({ ...viewer, dataNasterii: yearsAgo(18) }).success).toBe(true);
-    expect(s.safeParse({ ...viewer, dataNasterii: yearsAgo(18, 1) }).success).toBe(false);
-    expect(s.safeParse({ ...viewer, dataNasterii: yearsAgo(111) }).success).toBe(false);
-  });
-
-  it("rejects impossible dates and bad formats", () => {
-    const s = signerFieldsSchema("fisa_vizionare");
-    expect(s.safeParse({ ...viewer, dataNasterii: "1990-02-31" }).success).toBe(false);
-    expect(s.safeParse({ ...viewer, dataNasterii: "17/05/1990" }).success).toBe(false);
   });
 
   it("the sale reservation asks for CNP and ID instead of the birthdate", () => {
@@ -129,12 +108,21 @@ describe("signerFieldsSchema", () => {
     expect(s.safeParse({ ...client, domiciliu: "a".repeat(301) }).success).toBe(false);
   });
 
+  it("the viewing sheet asks for CNP and ID instead of the birthdate", () => {
+    const s = signerFieldsSchema("fisa_vizionare");
+    const sheet = viewer;
+    expect(s.safeParse(sheet).success).toBe(true);
+    expect(s.safeParse(without(sheet, "cnp")).success).toBe(false);
+    expect(s.safeParse(without(sheet, "actIdentitate")).success).toBe(false);
+    expect(s.safeParse({ ...sheet, dataNasterii: "1990-05-17" }).success).toBe(false);
+  });
+
   it("requires only the kind's keys and rejects unknown ones", () => {
     const viz = signerFieldsSchema("fisa_vizionare");
     const minimal = viewer;
     expect(viz.safeParse(minimal).success).toBe(true);
     expect(viz.safeParse({ ...minimal, sursa: "Facebook" }).success).toBe(true);
-    expect(viz.safeParse({ ...minimal, cnp: "1" }).success).toBe(false);
+    expect(viz.safeParse({ ...minimal, domiciliu: "Str. X 1" }).success).toBe(false);
     expect(signerFieldsSchema("rezervare_vanzare").safeParse(minimal).success).toBe(false);
     expect(signerFieldsSchema("rezervare_vanzare").safeParse({ ...client, sursa: "x" }).success).toBe(false);
   });

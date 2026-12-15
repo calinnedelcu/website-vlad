@@ -2,11 +2,11 @@ import type { Template } from "../types";
 
 export const fisaVizionare: Template = {
   kind: "fisa_vizionare",
-  version: "fisa_vizionare@1",
+  version: "fisa_vizionare@2",
   title: "FISA DE VIZIONARE",
   roles: ["client"],
   dealKeys: ["adresa"],
-  signerKeys: ["nume", "dataNasterii", "telefon", "email", "sursa"],
+  signerKeys: ["nume", "cnp", "actIdentitate", "telefon", "email", "sursa"],
   blocks: [
     { t: "heading", text: "FISA DE VIZIONARE" },
     { t: "para", text: "Adresa Proprietate: {deal.adresa}" },
@@ -15,7 +15,8 @@ export const fisaVizionare: Template = {
       role: "client",
       text: [
         "Nume complet: {signer.nume}",
-        "Data nașterii: {signer.dataNasterii}",
+        "CNP: {signer.cnp}",
+        "Seria și nr. actului de identitate: {signer.actIdentitate}",
         "Telefon: {signer.telefon}",
         "Mail: {signer.email}",
         "Sursa (de unde ați auzit prima oară de proprietate): {signer.sursa}",
@@ -28,7 +29,7 @@ export const fisaVizionare: Template = {
     },
     {
       t: "para",
-      text: "1. Tipurile de Date Colectate: Datele cu caracter personal care vor fi colectate și prelucrate pot include, dar nu se limitează la: nume, prenume, data nașterii, adresa electronica (email), numar de telefon, sursa prin care a fost contactat colaboratorul.",
+      text: "1. Tipurile de Date Colectate: Datele cu caracter personal care vor fi colectate și prelucrate pot include, dar nu se limitează la: nume, prenume, CNP, seria și numărul actului de identitate, adresa electronica (email), numar de telefon, sursa prin care a fost contactat colaboratorul.",
     },
     {
       t: "para",

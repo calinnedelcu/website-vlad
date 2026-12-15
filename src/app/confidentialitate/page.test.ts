@@ -8,13 +8,15 @@ afterEach(() => {
 });
 
 describe("privacy page", () => {
-  it("says which documents ask for CNP and ID and which for the birthdate", async () => {
+  it("says which documents ask for CNP and ID and which for the viewing sheet", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
     const page = (await import("./page")).default;
     const text = renderToStaticMarkup(createElement(page)).replace(/<[^>]+>/g, "");
     expect(text).not.toContain("Nu cerem CNP");
     expect(text).toContain("la rezervarea de vânzare și la cea de închiriere: numele, CNP-ul, seria și numărul actului de identitate");
-    expect(text).toContain("la fișa de vizionare: numele, data nașterii");
+    expect(text).toContain("la fișa de vizionare: numele, CNP-ul, seria și numărul actului de identitate, telefonul");
+    expect(text).not.toContain("data nașterii");
+    expect(text).toContain("La rezervări și la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii");
   });
 
   it("states the legal basis and a real retention period for each kind of data", async () => {
