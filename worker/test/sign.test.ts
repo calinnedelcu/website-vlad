@@ -100,6 +100,7 @@ describe("GET /sign/:token", () => {
       otherSigned: false,
       complete: false,
       signed: false,
+      fileReady: true,
     });
     expect((await detail(id)).events.map((e) => e.type)).toContain("link_opened");
   });
@@ -492,5 +493,119 @@ describe("a revoked link cannot sign", () => {
     expect(res.status).toBe(404);
     expect((await detail(id)).signers.find((s) => s.role === "client")!.state).toBe("unused");
     expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+  });
+});
+
+describe("contract_proprietar", () => {
+  const pdf = new TextEncoder().encode("%PDF-1.4 contract bytes");
+  const contractDeal = { fileSha256: "a".repeat(64), fileSize: String(pdf.byteLength) };
+  const owner = person("Maria Ionescu");
+  const agency = { nume: "Vlad Nedelcu" };
+
+  async function createContract(upload = true): Promise<{ id: string; token: string }> {
+    const res = await admin("POST", "/admin/documents", {
+      kind: "contract_proprietar",
+      propertyTitle: "Apartament 3 camere",
+      deal: contractDeal,
+    });
+    const b = (await res.json()) as Created;
+    if (upload) {
+      const key = `contracts/${b.id}/original.pdf`;
+      await env.FILES.put(key, pdf);
+      await env.DB.prepare("UPDATE documents SET file_key = ? WHERE id = ?").bind(key, b.id).run();
+    }
+    return { id: b.id, token: b.links.find((l) => l.role === "proprietar")!.token };
+  }
+  const contractBody = async (role: "proprietar" | "agentie", fields: Record<string, string>) =>
+    JSON.stringify({
+      fields,
+      consent: true,
+      signaturePng: png(),
+      points: 40,
+      textSha256: await sha256Hex(
+        canonicalText({ template: getTemplate("contract_proprietar"), deal: contractDeal, signers: { [role]: fields } as never }, role),
+      ),
+    });
+  const ownerSign = async (token: string) => call(`/sign/${token}`, { method: "POST", body: await contractBody("proprietar", owner) });
+  const agencySign = async (id: string) =>
+    call(`/admin/documents/${id}/sign`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: await contractBody("agentie", agency),
+    });
+
+  it("owner cannot sign a contract before the file is uploaded", async () => {
+    const { id, token } = await createContract(false);
+    expect(((await (await call(`/sign/${token}`)).json()) as { fileReady: boolean }).fileReady).toBe(false);
+    const res = await ownerSign(token);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "fisier_lipsa", mesaj: "Contractul nu a fost încă încărcat." });
+    expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(0);
+    expect((await agencySign(id)).status).toBe(409);
+  });
+
+  it("agency signs from the admin", async () => {
+    const { id, token } = await createContract();
+    expect(((await (await call(`/sign/${token}`)).json()) as { fileReady: boolean }).fileReady).toBe(true);
+    const res = await agencySign(id);
+    expect(res.status).toBe(201);
+    const d = await detail(id);
+    expect(d.status).toBe("partial");
+    const a = d.signers.find((s) => s.role === "agentie")!;
+    expect(a.state).toBe("signed");
+    expect(a.fields).toEqual(agency);
+    expect(a.signatureKey).toMatch(new RegExp(`^signatures/${id}/agentie-`));
+  });
+
+  it("agency double sign stores one signature", async () => {
+    const { id } = await createContract();
+    const [a, b] = await Promise.all([agencySign(id), agencySign(id)]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect(await code(a.status === 409 ? a : b)).toBe("deja_semnat");
+    const objects = (await env.FILES.list({ prefix: `signatures/${id}/agentie-` })).objects;
+    expect(objects).toHaveLength(1);
+    expect(objects[0].key).toBe((await detail(id)).signers.find((s) => s.role === "agentie")!.signatureKey);
+  });
+
+  it("contract completes after both sign, in either order", async () => {
+    const expected = await sha256Hex(
+      canonicalText({ template: getTemplate("contract_proprietar"), deal: contractDeal, signers: { proprietar: owner, agentie: agency } as never }),
+    );
+    for (const ownerFirst of [true, false]) {
+      const { id, token } = await createContract();
+      const steps = ownerFirst ? [() => ownerSign(token), () => agencySign(id)] : [() => agencySign(id), () => ownerSign(token)];
+      for (const step of steps) expect((await step()).status).toBe(201);
+      const d = await detail(id);
+      expect(d.status).toBe("semnat");
+      expect(d.documentSha256).toBe(expected);
+    }
+  });
+
+  it("serves the contract file to its signers only", async () => {
+    const { token } = await createContract();
+    const res = await call(`/sign/${token}/file`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/pdf");
+    expect(res.headers.get("Content-Disposition")).toBe('inline; filename="contract.pdf"');
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(pdf);
+
+    const sale = await createSale();
+    const other = await call(`/sign/${sale.tokens.client}/file`);
+    expect(other.status).toBe(404);
+    expect(await code(other)).toBe("fisier_lipsa");
+    const notUploaded = await createContract(false);
+    expect(await code(await call(`/sign/${notUploaded.token}/file`))).toBe("fisier_lipsa");
+  });
+
+  it("cancelled document file is not served", async () => {
+    const { id, token } = await createContract();
+    expect((await admin("POST", `/admin/documents/${id}/cancel`)).status).toBe(200);
+    const res = await call(`/sign/${token}/file`);
+    expect(res.status).toBe(410);
+    expect(await code(res)).toBe("document_anulat");
+    const a = await agencySign(id);
+    expect(a.status).toBe(410);
+    expect(await code(a)).toBe("document_anulat");
   });
 });

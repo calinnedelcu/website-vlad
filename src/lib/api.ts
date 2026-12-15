@@ -162,6 +162,10 @@ export const uploadContractFile = (id: string, bytes: Uint8Array) =>
     admin: true,
   }).then(() => undefined);
 
+/** The agency's signature, given from the admin; same body as a signer's. */
+export const signAsAgency = (id: string, body: SignBody) =>
+  call<{ ok: true; complete: boolean }>(`/admin/documents/${enc(id)}/sign`, { method: "POST", body, admin: true });
+
 /** A stored signature PNG (`DocSigner.signatureKey`). */
 export async function getSignatureFile(key: string): Promise<Uint8Array> {
   const res = await send(`/admin/files/${enc(key)}`, { admin: true });
@@ -179,6 +183,8 @@ export interface SignInfo {
   otherSigned: boolean;
   complete: boolean;
   signed: boolean;
+  /** False only for a contract whose file is not uploaded yet. */
+  fileReady: boolean;
 }
 export interface SignBody {
   fields: Record<string, string>;
@@ -213,6 +219,13 @@ export const getSign = (token: string) => call<SignInfo>(`/sign/${enc(token)}`);
 export const postSign = (token: string, body: SignBody) =>
   call<{ ok: true; complete: boolean }>(`/sign/${enc(token)}`, { method: "POST", body });
 export const getSignedDocument = (token: string) => call<SignedDocument>(`/sign/${enc(token)}/document`);
+
+/** The uploaded contract PDF, to open in the browser. */
+export const contractFileUrl = (token: string): string => `${apiUrl ?? ""}/sign/${enc(token)}/file`;
+export async function getContractFile(token: string): Promise<Uint8Array> {
+  const res = await send(`/sign/${enc(token)}/file`, {});
+  return new Uint8Array(await res.arrayBuffer());
+}
 
 export function base64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);

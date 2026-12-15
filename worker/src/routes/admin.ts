@@ -12,6 +12,7 @@ import {
   regenerateLink,
   uploadContractFile,
 } from "./admin-documents";
+import { loadAgencyLink, signAs } from "./sign";
 
 type Row = Record<string, string | null>;
 
@@ -114,6 +115,9 @@ export async function adminRoute(req: Request, env: Env, url: URL): Promise<Resp
       return notAllowed();
     }
     if (seg.length === 3 && seg[2] === "file") return m === "PUT" ? uploadContractFile(req, env, id) : notAllowed();
+    if (seg.length === 3 && seg[2] === "sign") {
+      return m === "POST" ? signAs(req, env, await loadAgencyLink(env, id), () => loadAgencyLink(env, id)) : notAllowed();
+    }
     if (seg.length === 3 && seg[2] === "cancel") return m === "POST" ? cancelDocument(env, id) : notAllowed();
     if (seg.length === 5 && seg[2] === "signers" && seg[4] === "regenerate") {
       return m === "POST" ? regenerateLink(env, id, seg[3]) : notAllowed();

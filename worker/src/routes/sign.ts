@@ -24,6 +24,7 @@ interface Link {
   templateVersion: string;
   status: string;
   documentSha256: string | null;
+  fileKey: string | null;
 }
 interface SignerRow {
   id: string;
@@ -45,26 +46,39 @@ const bodySchema = z.object({
 
 const invalid = (mesaj = "Datele trimise nu sunt valide.") => new HttpError(400, "invalid", mesaj);
 
+const LINK_SELECT = `SELECT s.id, s.role, s.state, s.expires_at, s.token_hash, d.id AS document_id, d.kind, d.deal_fields,
+            d.template_version, d.status, d.document_sha256, d.file_key
+     FROM signers s JOIN documents d ON d.id = s.document_id`;
+
 /** Finds the signer by token and refuses unknown, cancelled and expired links (in that order). */
 async function loadLink(env: Env, token: string): Promise<Link> {
   const unknown = () => new HttpError(404, "link_invalid", "Linkul nu este valid.");
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw unknown();
   const tokenHash = await hashToken(token, env.PEPPER);
-  const r = await env.DB.prepare(
-    `SELECT s.id, s.role, s.state, s.expires_at, d.id AS document_id, d.kind, d.deal_fields,
-            d.template_version, d.status, d.document_sha256
-     FROM signers s JOIN documents d ON d.id = s.document_id WHERE s.token_hash = ?1`,
-  )
+  const r = await env.DB.prepare(`${LINK_SELECT} WHERE s.token_hash = ?1`)
     .bind(tokenHash)
     .first<Record<string, string>>();
   if (!r) throw unknown();
+  return toLink(r);
+}
+
+/** The agency's signer of a document (it signs from the admin, without a link). */
+export async function loadAgencyLink(env: Env, documentId: string): Promise<Link> {
+  const r = await env.DB.prepare(`${LINK_SELECT} WHERE s.document_id = ?1 AND s.role = 'agentie'`)
+    .bind(documentId)
+    .first<Record<string, string>>();
+  if (!r) throw new HttpError(404, "not_found", "Documentul nu există.");
+  return toLink(r);
+}
+
+function toLink(r: Record<string, string>): Link {
   if (r.status === "anulat") throw new HttpError(410, "document_anulat", "Documentul a fost anulat.");
   if (r.expires_at <= new Date().toISOString()) {
     throw new HttpError(410, "link_expirat", "Linkul a expirat. Cereți unul nou.");
   }
   return {
     signerId: r.id,
-    tokenHash,
+    tokenHash: r.token_hash,
     role: r.role as SignerRole,
     state: r.state,
     documentId: r.document_id,
@@ -73,6 +87,7 @@ async function loadLink(env: Env, token: string): Promise<Link> {
     templateVersion: r.template_version,
     status: r.status,
     documentSha256: r.document_sha256,
+    fileKey: r.file_key,
   };
 }
 
@@ -130,6 +145,21 @@ export async function getSign(env: Env, token: string): Promise<Response> {
     otherSigned: signers.some((s) => s.id !== link.signerId && s.state === "signed"),
     complete: link.status === "semnat",
     signed: link.state === "signed",
+    fileReady: link.kind !== "contract_proprietar" || link.fileKey !== null,
+  });
+}
+
+/** The uploaded contract, for the document's signers. */
+export async function getSignFile(env: Env, token: string): Promise<Response> {
+  const link = await loadLink(env, token);
+  const obj = link.fileKey ? await env.FILES.get(link.fileKey) : null;
+  if (!obj) throw new HttpError(404, "fisier_lipsa", "Contractul nu a fost încă încărcat.");
+  return new Response(obj.body, {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": 'inline; filename="contract.pdf"',
+      "Cache-Control": "private, no-store",
+    },
   });
 }
 
@@ -147,11 +177,18 @@ function decode(b64: string): Uint8Array {
 }
 
 export async function postSign(req: Request, env: Env, token: string): Promise<Response> {
-  const link = await loadLink(env, token);
+  return signAs(req, env, await loadLink(env, token), () => loadLink(env, token));
+}
+
+/** Signs as `link`'s signer. `reload` loads the link again and throws why it can no longer sign (expired, cancelled). */
+export async function signAs(req: Request, env: Env, link: Link, reload: () => Promise<unknown>): Promise<Response> {
   const deja = () => new HttpError(409, "deja_semnat", "Ați semnat deja acest document.");
   if (link.state === "signed") throw deja();
   if (link.templateVersion !== getTemplate(link.kind).version) {
     throw new HttpError(409, "versiune", "Documentul a fost creat cu o versiune veche a modelului. Cereți unul nou.");
+  }
+  if (link.kind === "contract_proprietar" && link.fileKey === null) {
+    throw new HttpError(409, "fisier_lipsa", "Contractul nu a fost încă încărcat.");
   }
 
   const parsed = bodySchema.safeParse(await readJson<unknown>(req, MAX_BODY));
@@ -166,7 +203,7 @@ export async function postSign(req: Request, env: Env, token: string): Promise<R
   const bytes = decode(b64);
   if (!PNG_MAGIC.every((m, i) => bytes[i] === m)) throw invalid("Semnătura nu este o imagine PNG.");
 
-  const fields = signerFieldsSchema(link.kind).safeParse(body.fields);
+  const fields = signerFieldsSchema(link.kind, link.role).safeParse(body.fields);
   if (!fields.success) throw invalid("Câmpurile semnatarului nu sunt valide.");
   const mine = fields.data as Fields;
 
@@ -225,7 +262,7 @@ export async function postSign(req: Request, env: Env, token: string): Promise<R
   }
   if (!changes) {
     await env.FILES.delete(key);
-    await loadLink(env, token); // throws the precise reason if it expired or was cancelled meanwhile
+    await reload(); // throws the precise reason if it expired or was cancelled meanwhile
     throw deja();
   }
 

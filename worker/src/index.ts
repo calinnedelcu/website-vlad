@@ -1,7 +1,7 @@
 import { error, HttpError, withCors } from "./http";
 import { adminRoute } from "./routes/admin";
 import { createRequest } from "./routes/requests";
-import { getSign, getSignDocument, postSign } from "./routes/sign";
+import { getSign, getSignDocument, getSignFile, postSign } from "./routes/sign";
 
 export interface Env {
   DB: D1Database;
@@ -27,6 +27,9 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     }
     if (rest.length === 0 && sub === "document") {
       return req.method === "GET" ? getSignDocument(env, token) : error(405, "method_not_allowed", "Metodă nepermisă.");
+    }
+    if (rest.length === 0 && sub === "file") {
+      return req.method === "GET" ? getSignFile(env, token) : error(405, "method_not_allowed", "Metodă nepermisă.");
     }
   }
   return error(404, "not_found", "Resursa nu există.");
