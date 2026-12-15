@@ -143,6 +143,8 @@ De lămurit cu Vlad și agenția:
 
 Migrarea `0002_contract_proprietar.sql` schimbă schema pe baza live, deci în ordinea asta:
 
+Rulează pașii 1 și 2 unul după altul, fără ca cineva să semneze sau să creeze documente între ei, altfel numerele de la pasul 1 nu mai corespund backupului.
+
 1. **Numără rândurile (doar citire)**: `npx wrangler d1 execute vlad-semnare --remote --command "SELECT 'documents', count(*) FROM documents UNION ALL SELECT 'signers', count(*) FROM signers UNION ALL SELECT 'events', count(*) FROM events"`. Notează cele trei numere.
 2. **Backup**, ca pereche de fișiere: schema `npx wrangler d1 export vlad-semnare --remote --no-data --output backup-<DATA>-schema.sql` și datele `npx wrangler d1 export vlad-semnare --remote --no-schema --output backup-<DATA>-date.sql`. Un export într-un singur fișier nu se poate reimporta așa cum e: creează `documents` înaintea `requests`, iar importul cade cu `no such table: main.requests` (încercat local cu Wrangler 4.173.1). Fișierele conțin date personale: păstrează-le în afara repo-ului. Primul drum de restaurare rămâne D1 Time Travel (secțiunea 7); perechea asta e al doilea, iar pasul 3 dovedește că se restaurează.
 3. **Repetiție locală** cu exact fișierele de la pasul 2, înainte să atingi baza reală. Comenzile rulează din `worker/`; `--persist-to` ține copia separat de baza ta de dezvoltare.
