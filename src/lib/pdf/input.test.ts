@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canonicalText } from "../documente";
-import { TemplateVersionError, toPdfInput, type PdfSource } from "./input";
+import { sha256Hex } from "../documente/canonical";
+import { FileMismatchError, TemplateVersionError, toPdfInput, verifyOriginal, type PdfSource } from "./input";
 
 const src: PdfSource = {
   documentId: "d1",
@@ -63,5 +64,18 @@ describe("toPdfInput", () => {
   });
   it("refuses a document made with another template version", () => {
     expect(() => toPdfInput({ ...src, templateVersion: "rezervare_vanzare@0" })).toThrow(TemplateVersionError);
+  });
+});
+
+describe("verifyOriginal", () => {
+  const bytes = new TextEncoder().encode("contract");
+
+  it("rejects a changed file", async () => {
+    await expect(verifyOriginal(bytes, "0".repeat(64))).rejects.toThrow(FileMismatchError);
+    await expect(verifyOriginal(bytes, "0".repeat(64))).rejects.toThrow("Fișierul contractului nu corespunde. Scrie-i lui Vlad.");
+  });
+  it("accepts the file whose hash was signed", async () => {
+    const hex = await sha256Hex("contract");
+    await expect(verifyOriginal(bytes, hex)).resolves.toBeUndefined();
   });
 });

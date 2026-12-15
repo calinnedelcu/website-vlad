@@ -2,7 +2,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { asset } from "../asset";
 import type { DocData, SignerRole } from "../documente";
-import { BODY_BOTTOM, layoutDocument, MARGIN_X, PAGE_HEIGHT, PAGE_WIDTH, type Evidence } from "./layout";
+import { BODY_BOTTOM, IN_PROGRESS_MARK, layoutDocument, MARGIN_X, PAGE_HEIGHT, PAGE_WIDTH, type Evidence } from "./layout";
 
 const HEADER = [
   "S.C. TRIMBITASU COMEDY ESTATE S.R.L.",
@@ -38,12 +38,17 @@ function drawChrome(page: PDFPage, regular: PDFFont, bold: PDFFont, n: number, t
   page.drawText(FOOTER, { x: (PAGE_WIDTH - w) / 2, y: PAGE_HEIGHT - BODY_BOTTOM - 6, size: 8, font: regular, color: ink });
 }
 
-/** A4 PDF of the document with each signer's signature image, plus the final "Evidența semnării" section. */
+/**
+ * A4 PDF of the document with each signer's signature image, plus the final "Evidența semnării" section.
+ * With `original` (an uploaded contract), its pages come first, unchanged except for the in-progress mark in their
+ * top margin; our pages follow and are numbered on their own.
+ */
 export async function renderPdf(
   d: DocData,
   evidence: Evidence,
   signatures: Partial<Record<SignerRole, Uint8Array>>,
   withheld: SignerRole[] = [],
+  original?: Uint8Array,
 ): Promise<Uint8Array> {
   const [regularBytes, boldBytes] = await Promise.all([loadFont("NotoSerif-Regular.ttf"), loadFont("NotoSerif-Bold.ttf")]);
   const pdf = await PDFDocument.create();
@@ -52,6 +57,17 @@ export async function renderPdf(
   // subset: false on purpose: pdf-lib's fontkit subsetting of these TTFs dropped most Latin glyphs (blank letters) in tests.
   const regular = await pdf.embedFont(regularBytes, { subset: false });
   const bold = await pdf.embedFont(boldBytes, { subset: false });
+
+  if (original) {
+    const src = await PDFDocument.load(original);
+    for (const copied of await pdf.copyPages(src, src.getPageIndices())) {
+      const page = pdf.addPage(copied);
+      if (evidence.inProgress) {
+        const x = (page.getWidth() - regular.widthOfTextAtSize(IN_PROGRESS_MARK, 8)) / 2;
+        page.drawText(IN_PROGRESS_MARK, { x, y: page.getHeight() - 14, size: 8, font: regular, color: rgb(0.7, 0.1, 0.1) });
+      }
+    }
+  }
 
   const pages = layoutDocument(
     d,

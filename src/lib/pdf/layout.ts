@@ -187,7 +187,7 @@ export function layoutDocument(
           ? `${ROLE_LABEL[s.role]}: nesemnat încă`
           : evidence.inProgress
             ? `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest)`
-            : `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest), telefon ${s.telefon}, IP ${s.ip}`,
+            : `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest)${s.telefon ? `, telefon ${s.telefon}` : ""}, IP ${s.ip}`,
         SMALL,
         false,
       ),
