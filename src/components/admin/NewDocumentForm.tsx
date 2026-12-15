@@ -11,6 +11,7 @@ import { useAdmin } from "./AdminShell";
 import { checkContractFile, readFile } from "./contractFile";
 import { LinkCard } from "./LinkCard";
 import { dealLabel, KIND_LABEL, kindForRequest, matches, prefillDeal, propertiesForKind } from "./state";
+import { PdfPicker } from "./PdfPicker";
 import { BUTTON, BUTTON_LINE, INPUT } from "./ui";
 import { useLoad } from "./useLoad";
 
@@ -251,10 +252,9 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
       {kind === "contract_proprietar" ? (
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
           <legend className="text-ink-soft mb-3 text-sm">Contractul (PDF, cel mult 5 MB; nu se mai poate schimba după creare)</legend>
-          <label className="text-ink-soft text-sm sm:col-span-2">
-            Fișierul contractului
-            <input type="file" accept="application/pdf" className="mt-2 block text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </label>
+          <div className="sm:col-span-2">
+            <PdfPicker label="Fișierul contractului" fileName={file?.name} onPick={(f) => setFile(f ?? null)} />
+          </div>
           {(["nume", "telefon"] as const).map((k) => (
             <label key={k} className="text-ink-soft text-sm">
               {OWNER_LABEL[k]} (opțional)
