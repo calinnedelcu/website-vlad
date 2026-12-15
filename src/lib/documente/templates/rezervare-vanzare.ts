@@ -2,7 +2,7 @@ import type { Template } from "../types";
 
 export const rezervareVanzare: Template = {
   kind: "rezervare_vanzare",
-  version: "rezervare_vanzare@2",
+  version: "rezervare_vanzare@3",
   title: "CONTRACT DE REZERVARE PROPRIETATE",
   roles: ["proprietar", "client"],
   dealKeys: [
@@ -17,6 +17,7 @@ export const rezervareVanzare: Template = {
     "taxaRezervareLitere",
     "restPlata",
     "restPlataLitere",
+    "sursaPlata",
     "rezervareDela",
     "rezervarePanaLa",
     "termenSemnare",
@@ -63,7 +64,7 @@ export const rezervareVanzare: Template = {
     },
     {
       t: "para",
-      text: "{deal.restPlata} ({deal.restPlataLitere}) EURO parte din surse proprii, parte din accesarea unui credit imobiliar, prin virament bancar în contul {deal.iban}, deschis la {deal.banca}, pe numele {deal.titularCont} la data semnării contractului de vânzare la notariat .",
+      text: "{deal.restPlata} ({deal.restPlataLitere}) EURO din {deal.sursaPlata}, prin virament bancar în contul {deal.iban}, deschis la {deal.banca}, pe numele {deal.titularCont} la data semnării contractului de vânzare la notariat .",
     },
     {
       t: "para",

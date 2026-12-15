@@ -14,7 +14,9 @@ import { BUTTON, BUTTON_LINE, INPUT } from "./ui";
 import { useLoad } from "./useLoad";
 
 const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "fisa_vizionare"];
-const WIDE = new Set(["adresa", "observatii", "iban", "titularCont"]);
+const WIDE = new Set(["adresa", "observatii", "iban", "titularCont", "sursaPlata"]);
+/** Suggestions for the payment source; Vlad can still type anything. */
+const SURSA_PLATA = ["surse proprii", "credit imobiliar", "parte din surse proprii, parte din credit imobiliar"];
 
 interface Created {
   id: string;
@@ -198,10 +200,20 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
             {k === "observatii" ? (
               <textarea className={INPUT} rows={3} value={deal[k] ?? ""} onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))} />
             ) : (
-              <input className={INPUT} value={deal[k] ?? ""} onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))} />
+              <input
+                className={INPUT}
+                list={k === "sursaPlata" ? "sursa-plata" : undefined}
+                value={deal[k] ?? ""}
+                onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))}
+              />
             )}
           </label>
         ))}
+        <datalist id="sursa-plata">
+          {SURSA_PLATA.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
       </fieldset>
 
       {error && (

@@ -66,6 +66,16 @@ describe("documente", () => {
     expect(canonicalText(filled("rezervare_inchiriere")).startsWith("rezervare_inchiriere@2\n")).toBe(true);
   });
 
+  it("the sale reservation states where the rest of the price comes from", () => {
+    const d = filled("rezervare_vanzare");
+    d.deal.restPlata = "90000";
+    d.deal.sursaPlata = "credit imobiliar";
+    const text = canonicalText(d);
+    expect(text.startsWith("rezervare_vanzare@3\n")).toBe(true);
+    expect(text).toContain("90000 (X) EURO din credit imobiliar, prin virament bancar");
+    expect(text).not.toContain("parte din surse proprii, parte din accesarea");
+  });
+
   it("renderBlocks keeps block types", () => {
     const out = renderBlocks(filled("fisa_vizionare"), "client");
     expect(out.length).toBe(getTemplate("fisa_vizionare").blocks.length);
