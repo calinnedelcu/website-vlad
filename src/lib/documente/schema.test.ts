@@ -30,9 +30,9 @@ function yearsAgo(n: number, dayOffset = 0): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** The rental reservation still asks for the birthdate. */
 const without = (o: Record<string, string>, key: string): Record<string, string> => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
-const tenant: Record<string, string> = { ...without(without(client, "cnp"), "actIdentitate"), dataNasterii: "1990-05-17" };
+/** The viewing sheet is the only document that still asks for the birthdate. */
+const viewer: Record<string, string> = { nume: "Ion Popescu", dataNasterii: "1990-05-17", telefon: "+40 722 123 456", email: "ion@example.com" };
 
 describe("signerFieldsSchema", () => {
   it("accepts a valid client", () => {
@@ -40,17 +40,17 @@ describe("signerFieldsSchema", () => {
   });
 
   it("rejects age 17 and accepts exactly 18", () => {
-    const s = signerFieldsSchema("rezervare_inchiriere");
-    expect(s.safeParse({ ...tenant, dataNasterii: yearsAgo(17) }).success).toBe(false);
-    expect(s.safeParse({ ...tenant, dataNasterii: yearsAgo(18) }).success).toBe(true);
-    expect(s.safeParse({ ...tenant, dataNasterii: yearsAgo(18, 1) }).success).toBe(false);
-    expect(s.safeParse({ ...tenant, dataNasterii: yearsAgo(111) }).success).toBe(false);
+    const s = signerFieldsSchema("fisa_vizionare");
+    expect(s.safeParse({ ...viewer, dataNasterii: yearsAgo(17) }).success).toBe(false);
+    expect(s.safeParse({ ...viewer, dataNasterii: yearsAgo(18) }).success).toBe(true);
+    expect(s.safeParse({ ...viewer, dataNasterii: yearsAgo(18, 1) }).success).toBe(false);
+    expect(s.safeParse({ ...viewer, dataNasterii: yearsAgo(111) }).success).toBe(false);
   });
 
   it("rejects impossible dates and bad formats", () => {
-    const s = signerFieldsSchema("rezervare_inchiriere");
-    expect(s.safeParse({ ...tenant, dataNasterii: "1990-02-31" }).success).toBe(false);
-    expect(s.safeParse({ ...tenant, dataNasterii: "17/05/1990" }).success).toBe(false);
+    const s = signerFieldsSchema("fisa_vizionare");
+    expect(s.safeParse({ ...viewer, dataNasterii: "1990-02-31" }).success).toBe(false);
+    expect(s.safeParse({ ...viewer, dataNasterii: "17/05/1990" }).success).toBe(false);
   });
 
   it("the sale reservation asks for CNP and ID instead of the birthdate", () => {
@@ -58,6 +58,13 @@ describe("signerFieldsSchema", () => {
     expect(s.safeParse({ ...client, dataNasterii: "1990-05-17" }).success).toBe(false);
     expect(s.safeParse(without(client, "cnp")).success).toBe(false);
     expect(s.safeParse(without(client, "actIdentitate")).success).toBe(false);
+  });
+
+  it("the rental reservation asks for CNP and ID too", () => {
+    const s = signerFieldsSchema("rezervare_inchiriere");
+    expect(s.safeParse(client).success).toBe(true);
+    expect(s.safeParse({ ...client, dataNasterii: "1990-05-17" }).success).toBe(false);
+    expect(s.safeParse(without(client, "cnp")).success).toBe(false);
   });
 
   it("accepts only CNPs with a correct check digit and a real month and day", () => {
@@ -124,9 +131,7 @@ describe("signerFieldsSchema", () => {
 
   it("requires only the kind's keys and rejects unknown ones", () => {
     const viz = signerFieldsSchema("fisa_vizionare");
-    const { cetatenie, domiciliu, ...minimal } = tenant;
-    void cetatenie;
-    void domiciliu;
+    const minimal = viewer;
     expect(viz.safeParse(minimal).success).toBe(true);
     expect(viz.safeParse({ ...minimal, sursa: "Facebook" }).success).toBe(true);
     expect(viz.safeParse({ ...minimal, cnp: "1" }).success).toBe(false);
