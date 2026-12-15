@@ -14,7 +14,10 @@ import { ensureDocumentHash } from "./sign";
 
 const MAX_BODY = 32 * 1024;
 const LINK_MS = 7 * 86400_000;
-const KINDS = ["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere"] as const;
+const KINDS = ["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_proprietar"] as const;
+/** The agency signs from the admin: its signer row never has a usable link. */
+const AGENCY_FIELDS = { nume: "Vlad Nedelcu" };
+const AGENCY_EXPIRES_AT = "9999-12-31T00:00:00.000Z";
 
 type Row = Record<string, string | number | null>;
 
@@ -51,7 +54,7 @@ export async function createDocument(req: Request, env: Env): Promise<Response> 
   const prefill: Partial<Record<SignerRole, Record<string, string>>> = {};
   for (const [role, fields] of Object.entries(d.prefill ?? {}) as [SignerRole, unknown][]) {
     if (!template.roles.includes(role)) throw invalid("Rol necunoscut pentru acest document.");
-    const p = signerFieldsSchema(kind).partial().safeParse(fields);
+    const p = signerFieldsSchema(kind, role).partial().safeParse(fields);
     if (!p.success) throw invalid("Datele semnatarului nu sunt valide.");
     prefill[role] = p.data as Record<string, string>;
   }
@@ -76,13 +79,22 @@ export async function createDocument(req: Request, env: Env): Promise<Response> 
   ];
   for (const role of template.roles) {
     const token = newToken();
-    links.push({ role, token, expiresAt });
-    const fields = (role === "client" && !prefill.client ? {} : prefill[role]) ?? {};
+    // The agency's token is hashed (the column is NOT NULL UNIQUE) and then dropped, so no link can reach it.
+    const agency = role === "agentie";
+    if (!agency) links.push({ role, token, expiresAt });
+    const fields = agency ? AGENCY_FIELDS : ((role === "client" && !prefill.client ? {} : prefill[role]) ?? {});
     stmts.push(
       env.DB.prepare(
         `INSERT INTO signers (id, document_id, role, token_hash, expires_at, fields, state)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'unused')`,
-      ).bind(crypto.randomUUID(), id, role, await hashToken(token, env.PEPPER), expiresAt, JSON.stringify(fields)),
+      ).bind(
+        crypto.randomUUID(),
+        id,
+        role,
+        await hashToken(token, env.PEPPER),
+        agency ? AGENCY_EXPIRES_AT : expiresAt,
+        JSON.stringify(fields),
+      ),
     );
   }
   stmts.push(
@@ -179,6 +191,7 @@ export async function documentDetail(env: Env, id: string): Promise<Response> {
     documentSha256: doc.document_sha256,
     createdAt: doc.created_at,
     cancelledAt: doc.cancelled_at,
+    fileUploaded: doc.file_key !== null,
     signers: signers.results.map(
       (s) =>
         ({
@@ -236,6 +249,7 @@ export async function cancelDocument(env: Env, id: string): Promise<Response> {
 
 export async function regenerateLink(env: Env, id: string, role: string): Promise<Response> {
   const status = await statusOf(env, id);
+  if (role === "agentie") throw invalid("Agenția semnează din administrare.");
   const signer = await env.DB.prepare("SELECT id, state FROM signers WHERE document_id = ?1 AND role = ?2")
     .bind(id, role)
     .first<{ id: string; state: string }>();
@@ -263,11 +277,11 @@ export async function regenerateLink(env: Env, id: string, role: string): Promis
   return json({ role, token, expiresAt });
 }
 
-/** Deletes every object under signatures/<id>/ (also ones no signer row points to), page by page. */
-async function sweepSignatures(env: Env, id: string): Promise<void> {
+/** Deletes every object under `prefix` (also ones no row points to), page by page. */
+async function sweepPrefix(env: Env, prefix: string): Promise<void> {
   let cursor: string | undefined;
   do {
-    const page = await env.FILES.list({ prefix: `signatures/${id}/`, cursor });
+    const page = await env.FILES.list({ prefix, cursor });
     if (page.objects.length) await env.FILES.delete(page.objects.map((o) => o.key));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
@@ -276,7 +290,8 @@ async function sweepSignatures(env: Env, id: string): Promise<void> {
 /** Idempotent: a retry after the rows are gone still sweeps the files and answers 204. */
 export async function deleteDocument(env: Env, id: string): Promise<Response> {
   // Objects first: deleting is idempotent, so a failed DB step can simply be retried.
-  await sweepSignatures(env, id);
+  await sweepPrefix(env, `signatures/${id}/`);
+  await sweepPrefix(env, `contracts/${id}/`);
   const exists = await env.DB.prepare("SELECT 1 AS ok FROM documents WHERE id = ?1").bind(id).first();
   if (!exists) return new Response(null, { status: 204 });
   await env.DB.batch([

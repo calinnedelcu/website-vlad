@@ -14,6 +14,7 @@ const detail = (over: Partial<DocDetail> = {}): DocDetail => ({
   documentSha256: "ab".repeat(32),
   createdAt: "2026-01-01T00:00:00Z",
   cancelledAt: null,
+  fileUploaded: false,
   signers: [
     { id: "s1", role: "proprietar", state: "signed", expiresAt: "x", fields: { nume: "Ana Pop", telefon: "0711" }, consentAt: "t", signedAt: "2026-01-02T10:00:00Z", signatureKey: "k1", ip: "1.2.3.4", userAgent: "ua", textSha256: "h" },
     { id: "s2", role: "client", state: "signed", expiresAt: "x", fields: { nume: "Ion Ene", telefon: "0722" }, consentAt: "t", signedAt: "2026-01-02T11:00:00Z", signatureKey: "k2", ip: null, userAgent: null, textSha256: "h" },

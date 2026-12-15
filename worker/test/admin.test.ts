@@ -332,6 +332,64 @@ describe("documents", () => {
   });
 });
 
+describe("contract_proprietar", () => {
+  const fileDeal = { fileSha256: "a".repeat(64), fileSize: "12345" };
+  const createContract = (extra: Record<string, unknown> = {}) =>
+    send("POST", "/admin/documents", token, {
+      kind: "contract_proprietar",
+      propertyTitle: "Apartament 3 camere",
+      deal: fileDeal,
+      prefill: { proprietar: owner },
+      ...extra,
+    });
+
+  it("creates a contract with an owner link only", async () => {
+    const res = await createContract();
+    expect(res.status).toBe(201);
+    const b = (await res.json()) as Created;
+    expect(b.links.map((l) => l.role)).toEqual(["proprietar"]);
+    const agency = await env.DB.prepare("SELECT expires_at, fields, state FROM signers WHERE document_id = ? AND role = 'agentie'")
+      .bind(b.id)
+      .first();
+    expect(agency).toEqual({ expires_at: "9999-12-31T00:00:00.000Z", fields: '{"nume":"Vlad Nedelcu"}', state: "unused" });
+    const detail = (await (await send("GET", `/admin/documents/${b.id}`, token)).json()) as DocDetail;
+    expect(detail.fileUploaded).toBe(false);
+    expect(detail.dealFields).toEqual(fileDeal);
+    expect(detail.signers.find((s) => s.role === "proprietar")!.fields).toMatchObject({ nume: "Maria Ionescu" });
+  });
+
+  it("refuses a contract without a file hash", async () => {
+    expect((await createContract({ deal: { fileSize: "12345" } })).status).toBe(400);
+  });
+
+  it("refuses prefill for the agency", async () => {
+    expect((await createContract({ prefill: { agentie: { nume: "Altcineva" } } })).status).toBe(400);
+    expect((await createContract({ prefill: { client: owner } })).status).toBe(400);
+  });
+
+  it("does not regenerate the agency link", async () => {
+    const { id } = (await (await createContract()).json()) as Created;
+    const res = await send("POST", `/admin/documents/${id}/signers/agentie/regenerate`, token);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid", mesaj: "Agenția semnează din administrare." });
+  });
+
+  it("reports an uploaded file in the detail", async () => {
+    const { id } = (await (await createContract()).json()) as Created;
+    await env.DB.prepare("UPDATE documents SET file_key = ? WHERE id = ?").bind(`contracts/${id}/original.pdf`, id).run();
+    const detail = (await (await send("GET", `/admin/documents/${id}`, token)).json()) as DocDetail;
+    expect(detail.fileUploaded).toBe(true);
+  });
+
+  it("deleting a contract removes its file", async () => {
+    const { id } = (await (await createContract()).json()) as Created;
+    const key = `contracts/${id}/original.pdf`;
+    await env.FILES.put(key, new Uint8Array([37, 80, 68, 70]));
+    expect((await send("DELETE", `/admin/documents/${id}`, token)).status).toBe(204);
+    expect(await env.FILES.get(key)).toBeNull();
+  });
+});
+
 describe("rate_limits purge", () => {
   const now = () => Math.floor(Date.now() / 1000);
   const put = (key: string, ws: number) =>

@@ -12,7 +12,8 @@ export type EventType =
   | "cancelled"
   | "link_regenerated"
   | "deleted"
-  | "request_updated";
+  | "request_updated"
+  | "file_uploaded";
 
 export interface RequestRow {
   id: string;
@@ -74,6 +75,8 @@ export interface DocDetail {
   documentSha256: string | null;
   createdAt: string;
   cancelledAt: string | null;
+  /** The contract's PDF is in R2 (`file_key` set); false for the other kinds. */
+  fileUploaded: boolean;
   signers: DocSigner[];
   events: DocEvent[];
 }
