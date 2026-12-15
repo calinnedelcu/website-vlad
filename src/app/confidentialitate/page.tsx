@@ -15,12 +15,10 @@ export const metadata: Metadata = {
   },
 };
 
-const PERIOD = "[se stabilește de agenție]";
-
 /**
  * Nota de informare GDPR. Operatorul și contactul sunt cele din textul de
- * consimțământ al fișei de vizionare. Perioada de păstrare nu e decisă încă:
- * o stabilește agenția înainte de folosirea reală (vezi spec, „Go-live gate").
+ * consimțământ al fișei de vizionare. Păstrarea rezervărilor urmează art. 21 din
+ * Legea nr. 129/2019; termenul fișelor urmează art. 2517 și 2523 din Codul civil.
  */
 export default function ConfidentialitatePage() {
   // Fără API, site-ul trebuie să fie ca pe main: pagina nu există.
@@ -56,11 +54,33 @@ export default function ConfidentialitatePage() {
           </p>
         </Section>
 
-        <Section title="De ce le folosim">
+        <Section title="De ce le folosim și pe ce temei">
           <p>
             Ca să te contactăm în legătură cu cererea ta, să stabilim vizionarea sau rezervarea și să întocmim și să
-            păstrăm documentele pe care le semnezi. Acordul tău este temeiul prelucrării pentru cerere; îl bifezi înainte
-            de trimitere și îl poți retrage oricând. Formularul este protejat împotriva spamului cu Cloudflare Turnstile.
+            păstrăm documentele pe care le semnezi. Temeiul depinde de date (art. 6 alin. (1) din GDPR):
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>cererea de pe site</strong>: acordul tău (lit. a), pe care îl bifezi înainte de trimitere și îl poți
+              retrage oricând;
+            </li>
+            <li>
+              <strong>rezervarea de vânzare</strong>: încheierea contractului (lit. b) și obligația legală a agenției de a-și
+              cunoaște clienții, vânzători și cumpărători deopotrivă, din Legea nr. 129/2019 privind prevenirea spălării
+              banilor (lit. c);
+            </li>
+            <li>
+              <strong>rezervarea de închiriere</strong>: încheierea contractului (lit. b); când chiria lunară este de cel
+              puțin 10.000 de euro, și obligația legală din Legea nr. 129/2019 (lit. c);
+            </li>
+            <li>
+              <strong>fișa de vizionare</strong>: acordul pe care îl dai când o semnezi (lit. a), pentru scopurile scrise în
+              ea.
+            </li>
+          </ul>
+          <p>
+            La rezervări, CNP-ul și actul de identitate sunt obligatorii: fără ele nu putem încheia rezervarea. Formularul
+            de cerere este protejat împotriva spamului cu Cloudflare Turnstile.
           </p>
         </Section>
 
@@ -73,7 +93,20 @@ export default function ConfidentialitatePage() {
         </Section>
 
         <Section title="Cât timp le păstrăm">
-          <p>{PERIOD}</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>Rezervările semnate</strong>: 5 ani de la data tranzacției sau de la încetarea relației cu agenția,
+              cum cere art. 21 din Legea nr. 129/2019. Autoritățile pot cere prelungirea cu cel mult încă 5 ani. Apoi
+              datele se șterg, dacă altă lege nu obligă la păstrarea lor.
+            </li>
+            <li>
+              <strong>Fișele de vizionare</strong>: 3 ani de la vizionare, cât durează în general dreptul de a face o
+              cerere în instanță. Dacă apare o neînțelegere legată de proprietatea vizionată, le păstrăm până se rezolvă.
+            </li>
+            <li>
+              <strong>Cererile de pe site</strong> care nu devin un document semnat: 6 luni de la trimitere.
+            </li>
+          </ul>
         </Section>
 
         <Section title="Drepturile tale">
