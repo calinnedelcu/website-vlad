@@ -110,11 +110,14 @@ exact file.
    `contracts/<docId>/original.pdf` with `put(key, body, { sha256 })` so R2
    itself rejects bytes that do not match the stored hash; the Worker does
    not hash. Allowed only while no signer has signed and the document is not
-   `anulat`; a second PUT with the same hash is idempotent.
+   `anulat`; a second PUT with the same hash is idempotent (a retry after a
+   failed upload). A different file is rejected by R2, because the hash is
+   fixed at creation and is part of the hashed text.
 4. Until the file exists in R2, the owner's signing page says the document
    is not ready yet, and signing is refused (409 `fisier_lipsa`).
-5. After the first signature the file is immutable. To change it, Vlad
-   cancels the document and creates a new one.
+5. The file cannot be replaced, before or after a signature. To change it,
+   Vlad cancels the document and creates a new one (the old owner link then
+   shows "Document anulat").
 
 The admin form uploads right after creating the document and shows the
 owner's link only when the upload succeeded; a failed upload can be retried
@@ -147,8 +150,20 @@ from the document page.
 ### Download at every stage (all kinds)
 
 - `GET /sign/:token/document` stops refusing incomplete documents (today it
-  returns 409 `incomplet`). It returns the document data with the signatures
-  that exist so far and the `status`.
+  returns 409 `incomplet`). It returns the document data and the `status`.
+- What a partly signed download contains, to avoid exposing a party's data
+  before the document is complete:
+  - The downloader's own block: their saved fields and signature if they
+    have signed; if not, the block reads "Se completează de <ROL>" as on the
+    signing page (fields typed in the form but not submitted are not used).
+  - Another party's block: if they have signed, only their name and "semnat
+    la <dată>" with the signature image; their other fields (address, phone,
+    email, birthdate), IP and user agent are left out. If they have not
+    signed, "Se completează de <ROL>".
+  - Full fields and the full evidence (IPs, user agents, hashes) appear only
+    when the document is complete, as today.
+- Cancelled documents stay as today: the link returns "Document anulat" and
+  nothing can be downloaded from it; Vlad still has it in the admin.
 - The signing page shows a download button in every state after loading:
   before signing, after signing while waiting for others, and complete.
 - The PDF shows its state:
@@ -193,8 +208,12 @@ from the document page.
 - 5 MB limit; owner fields = the sale reservation's owner fields.
 - Partly signed PDFs carry the red "ÎN CURS DE SEMNARE" mark and per-signer
   status in the evidence.
-- The file is locked at the first signature, not at link creation, so Vlad
-  can fix a wrong upload before anyone signs.
+- The file is fixed at creation; a wrong upload means cancel and recreate
+  (simpler and race-free; the builder check showed a replace step would
+  conflict with the hash baked into the text).
+- A partly signed download shows other parties only by name, signature and
+  date; their other data and the evidence appear only when complete.
+- Cancelled documents cannot be downloaded from the signer's link.
 - The PDF opens in the phone's own viewer, not inside our page.
 - R2 verifies the file hash, so the Worker never hashes 5 MB.
 
