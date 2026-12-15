@@ -1,5 +1,5 @@
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { degrees, PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { asset } from "../asset";
 import type { DocData, SignerRole } from "../documente";
 import { BODY_BOTTOM, IN_PROGRESS_MARK, layoutDocument, MARGIN_X, PAGE_HEIGHT, PAGE_WIDTH, type Evidence } from "./layout";
@@ -38,6 +38,21 @@ function drawChrome(page: PDFPage, regular: PDFFont, bold: PDFFont, n: number, t
   page.drawText(FOOTER, { x: (PAGE_WIDTH - w) / 2, y: PAGE_HEIGHT - BODY_BOTTOM - 6, size: 8, font: regular, color: ink });
 }
 
+/** The in-progress mark, centred along the visual top of the page's visible box (CropBox, else MediaBox), whatever /Rotate says. */
+function stampOriginal(page: PDFPage, font: PDFFont) {
+  const { x, y, width: w, height: h } = page.getCropBox();
+  const tw = font.widthOfTextAtSize(IN_PROGRESS_MARK, 8);
+  const inset = 14;
+  const angle = (((page.getRotation().angle % 360) + 360) % 360) as 0 | 90 | 180 | 270;
+  const at = {
+    0: { x: x + (w - tw) / 2, y: y + h - inset },
+    90: { x: x + inset, y: y + (h - tw) / 2 },
+    180: { x: x + (w + tw) / 2, y: y + inset },
+    270: { x: x + w - inset, y: y + (h + tw) / 2 },
+  }[angle] ?? { x: x + (w - tw) / 2, y: y + h - inset };
+  page.drawText(IN_PROGRESS_MARK, { ...at, size: 8, font, color: rgb(0.7, 0.1, 0.1), rotate: degrees(angle) });
+}
+
 /**
  * A4 PDF of the document with each signer's signature image, plus the final "Evidența semnării" section.
  * With `original` (an uploaded contract), its pages come first, unchanged except for the in-progress mark in their
@@ -62,10 +77,7 @@ export async function renderPdf(
     const src = await PDFDocument.load(original);
     for (const copied of await pdf.copyPages(src, src.getPageIndices())) {
       const page = pdf.addPage(copied);
-      if (evidence.inProgress) {
-        const x = (page.getWidth() - regular.widthOfTextAtSize(IN_PROGRESS_MARK, 8)) / 2;
-        page.drawText(IN_PROGRESS_MARK, { x, y: page.getHeight() - 14, size: 8, font: regular, color: rgb(0.7, 0.1, 0.1) });
-      }
+      if (evidence.inProgress) stampOriginal(page, regular);
     }
   }
 

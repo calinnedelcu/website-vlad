@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, type PDFPage } from "pdf-lib";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { degrees, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, type PDFPage } from "pdf-lib";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTemplate, type DocData, type SignerFields } from "../documente";
 import type { Evidence } from "./layout";
 import { renderPdf } from "./render";
@@ -36,13 +36,19 @@ function contentOf(pdf: PDFDocument, page: PDFPage): string {
     .join("");
 }
 
-beforeAll(() => {
+beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string) => {
     const file = readFileSync(`public/fonts/${url.split("/").pop()}`);
     return { ok: true, arrayBuffer: async () => file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) };
   });
 });
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** Rounded, with -0 turned into 0 so toEqual compares cleanly. */
+const rounded = (n: number) => Math.round(n) + 0;
 
 describe("renderPdf with an original", () => {
   it("puts the original pages first", async () => {
@@ -64,5 +70,44 @@ describe("renderPdf with an original", () => {
     }
     expect(contentOf(open, open.getPage(0))).toContain("0.7 0.1 0.1 rg");
     expect(open.getPage(0).node.Resources()?.has(PDFName.of("Font"))).toBe(true);
+  });
+
+  /** The mark's text matrix [a, b, c, d, e, f] on the first page of a one-page original made by `make`. */
+  async function markMatrix(make: (page: PDFPage) => void): Promise<number[]> {
+    const src = await PDFDocument.create();
+    make(src.addPage([300, 400]));
+    const out = await PDFDocument.load(await renderPdf(data, evidence(true), {}, [], await src.save()));
+    const m = /([-\d.e]+) ([-\d.e]+) ([-\d.e]+) ([-\d.e]+) ([-\d.e]+) ([-\d.e]+) Tm/.exec(contentOf(out, out.getPage(0)));
+    return m!.slice(1).map(Number);
+  }
+  it("places the mark at the top of an offset MediaBox", async () => {
+    const [, , , , e, f] = await markMatrix((p) => p.setMediaBox(0, 100, 300, 400));
+    expect(f).toBe(100 + 400 - 14);
+    expect(e).toBeGreaterThan(0);
+    expect(e).toBeLessThan(150);
+  });
+
+  it("places the mark at the top of a CropBox smaller than the MediaBox", async () => {
+    const [, , , , e, f] = await markMatrix((p) => p.setCropBox(20, 30, 200, 300));
+    expect(f).toBe(30 + 300 - 14);
+    expect(e).toBeGreaterThan(20);
+    expect(e).toBeLessThan(120);
+  });
+
+  it("rotates the mark with a /Rotate 90 page so it reads across the visual top", async () => {
+    const [a, b, c, d, e, f] = await markMatrix((p) => p.setRotation(degrees(90)));
+    expect([a, b, c, d].map(rounded)).toEqual([0, 1, -1, 0]);
+    expect(e).toBe(14);
+    expect(f).toBeGreaterThan(0);
+    expect(f).toBeLessThan(200);
+  });
+
+  it("rotates the mark for /Rotate 180 and 270 too", async () => {
+    const r180 = await markMatrix((p) => p.setRotation(degrees(180)));
+    expect(r180.slice(0, 4).map(rounded)).toEqual([-1, 0, 0, -1]);
+    expect(r180[5]).toBe(14);
+    const r270 = await markMatrix((p) => p.setRotation(degrees(270)));
+    expect(r270.slice(0, 4).map(rounded)).toEqual([0, -1, 1, 0]);
+    expect(r270[4]).toBe(300 - 14);
   });
 });
