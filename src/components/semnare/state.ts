@@ -31,6 +31,8 @@ export function describeError(e: unknown): Described {
       return { message: "Semnătura e prea scurtă. Semnează în câmpul de mai sus." };
     case "semnatura_prea_mare":
       return { message: "Imaginea semnăturii e prea mare. Șterge și semnează din nou, mai mic." };
+    case "fisier_lipsa":
+      return { message: "Contractul nu a fost încă încărcat. Încearcă mai târziu." };
     case "incomplet":
       return { message: "Documentul nu e încă semnat de ambele părți." };
     case "retea":
@@ -100,7 +102,15 @@ export function signatureProblem(points: number, png: string | null): string | n
 export const nextTransient = (_prev: boolean, e: unknown): boolean => isTransient(e);
 
 /** One line next to the disabled button: the first thing still missing, null when ready. */
-export function submitHint(s: { invalidField: string | null; consent: boolean; points: number; png: string | null }): string | null {
+export function submitHint(s: {
+  invalidField: string | null;
+  consent: boolean;
+  points: number;
+  png: string | null;
+  /** Only for the owner's contract: whether "Am citit contractul" is ticked. */
+  readContract?: boolean;
+}): string | null {
+  if (s.readContract === false) return "Bifează „Am citit contractul”.";
   if (s.invalidField) return `Corectează câmpul: ${s.invalidField}.`;
   if (!s.consent) return "Bifează acordul de mai sus.";
   if (signatureProblem(s.points, s.png)) return signatureProblem(s.points, s.png);

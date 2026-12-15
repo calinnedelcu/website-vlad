@@ -10,7 +10,9 @@ import {
   documentDetail,
   listDocuments,
   regenerateLink,
+  uploadContractFile,
 } from "./admin-documents";
+import { loadAgencyLink, signAs } from "./sign";
 
 type Row = Record<string, string | null>;
 
@@ -69,7 +71,7 @@ async function getFile(env: Env, key: string): Promise<Response> {
   const obj = await env.FILES.get(key);
   if (!obj) throw new HttpError(404, "not_found", "Fișierul nu există.");
   return new Response(obj.body, {
-    headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store" },
+    headers: { "Content-Type": key.startsWith("contracts/") ? "application/pdf" : "image/png", "Cache-Control": "private, no-store" },
   });
 }
 
@@ -111,6 +113,10 @@ export async function adminRoute(req: Request, env: Env, url: URL): Promise<Resp
       if (m === "GET") return documentDetail(env, id);
       if (m === "DELETE") return deleteDocument(env, id);
       return notAllowed();
+    }
+    if (seg.length === 3 && seg[2] === "file") return m === "PUT" ? uploadContractFile(req, env, id) : notAllowed();
+    if (seg.length === 3 && seg[2] === "sign") {
+      return m === "POST" ? signAs(req, env, await loadAgencyLink(env, id), () => loadAgencyLink(env, id)) : notAllowed();
     }
     if (seg.length === 3 && seg[2] === "cancel") return m === "POST" ? cancelDocument(env, id) : notAllowed();
     if (seg.length === 5 && seg[2] === "signers" && seg[4] === "regenerate") {

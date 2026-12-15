@@ -1,18 +1,25 @@
+import { contractProprietar } from "./templates/contract-proprietar";
 import { fisaVizionare } from "./templates/fisa-vizionare";
 import { rezervareInchiriere } from "./templates/rezervare-inchiriere";
 import { rezervareVanzare } from "./templates/rezervare-vanzare";
 import { fisaVizionareV1 } from "./templates/vechi/fisa-vizionare-v1";
 import { rezervareVanzareV2 } from "./templates/vechi/rezervare-vanzare-v2";
-import type { DocKind, Template } from "./types";
+import type { DocKind, SignerFields, SignerRole, Template } from "./types";
 
 export const templates: Record<DocKind, Template> = {
   fisa_vizionare: fisaVizionare,
   rezervare_vanzare: rezervareVanzare,
   rezervare_inchiriere: rezervareInchiriere,
+  contract_proprietar: contractProprietar,
 };
 
 export function getTemplate(kind: DocKind): Template {
   return templates[kind];
+}
+
+/** The fields a role fills in: its own list when the template has one, else `signerKeys`. */
+export function signerKeysFor(t: Template, role: SignerRole): (keyof SignerFields)[] {
+  return t.roleKeys?.[role] ?? t.signerKeys;
 }
 
 /** Earlier versions kept so documents signed on them still render. Add one here before changing a template's text. */

@@ -332,6 +332,183 @@ describe("documents", () => {
   });
 });
 
+describe("contract_proprietar", () => {
+  const fileDeal = { fileSha256: "a".repeat(64), fileSize: "12345" };
+  const createContract = (extra: Record<string, unknown> = {}) =>
+    send("POST", "/admin/documents", token, {
+      kind: "contract_proprietar",
+      propertyTitle: "Apartament 3 camere",
+      deal: fileDeal,
+      prefill: { proprietar: owner },
+      ...extra,
+    });
+
+  it("creates a contract with an owner link only", async () => {
+    const res = await createContract();
+    expect(res.status).toBe(201);
+    const b = (await res.json()) as Created;
+    expect(b.links.map((l) => l.role)).toEqual(["proprietar"]);
+    const agency = await env.DB.prepare("SELECT expires_at, fields, state FROM signers WHERE document_id = ? AND role = 'agentie'")
+      .bind(b.id)
+      .first();
+    expect(agency).toEqual({ expires_at: "9999-12-31T00:00:00.000Z", fields: '{"nume":"Vlad Nedelcu"}', state: "unused" });
+    const detail = (await (await send("GET", `/admin/documents/${b.id}`, token)).json()) as DocDetail;
+    expect(detail.fileUploaded).toBe(false);
+    expect(detail.dealFields).toEqual(fileDeal);
+    expect(detail.signers.find((s) => s.role === "proprietar")!.fields).toMatchObject({ nume: "Maria Ionescu" });
+  });
+
+  it("lists a contract under the owner's name, and a sale still under the client's", async () => {
+    const { id } = (await (await createContract()).json()) as Created;
+    const { id: saleId } = (await (await createSale({ prefill: { proprietar: owner } })).json()) as Created;
+    const list = ((await (await send("GET", "/admin/documents", token)).json()) as { documents: DocSummary[] }).documents;
+    expect(list.find((d) => d.id === id)!.clientName).toBe("Maria Ionescu");
+    expect(list.find((d) => d.id === saleId)!.clientName).toBeNull();
+  });
+
+  it("refuses a contract without a file hash", async () => {
+    expect((await createContract({ deal: { fileSize: "12345" } })).status).toBe(400);
+  });
+
+  it("refuses prefill for the agency", async () => {
+    expect((await createContract({ prefill: { agentie: { nume: "Altcineva" } } })).status).toBe(400);
+    expect((await createContract({ prefill: { client: owner } })).status).toBe(400);
+  });
+
+  it("does not regenerate the agency link", async () => {
+    const { id } = (await (await createContract()).json()) as Created;
+    const res = await send("POST", `/admin/documents/${id}/signers/agentie/regenerate`, token);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid", mesaj: "Agenția semnează din administrare." });
+  });
+
+  it("reports an uploaded file in the detail", async () => {
+    const { id } = (await (await createContract()).json()) as Created;
+    await env.DB.prepare("UPDATE documents SET file_key = ? WHERE id = ?").bind(`contracts/${id}/original.pdf`, id).run();
+    const detail = (await (await send("GET", `/admin/documents/${id}`, token)).json()) as DocDetail;
+    expect(detail.fileUploaded).toBe(true);
+  });
+
+  it("deleting a contract removes its file", async () => {
+    const { id } = (await (await createContract()).json()) as Created;
+    const key = `contracts/${id}/original.pdf`;
+    await env.FILES.put(key, new Uint8Array([37, 80, 68, 70]));
+    expect((await send("DELETE", `/admin/documents/${id}`, token)).status).toBe(204);
+    expect(await env.FILES.get(key)).toBeNull();
+  });
+});
+
+describe("contract file upload", () => {
+  const bytes = new TextEncoder().encode("%PDF-1.4 contract bytes");
+  const hex = async (b: Uint8Array) =>
+    Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", b)), (x) => x.toString(16).padStart(2, "0")).join("");
+  const setup = async (b: Uint8Array = bytes) => {
+    const res = await send("POST", "/admin/documents", token, {
+      kind: "contract_proprietar",
+      propertyTitle: "Apartament 3 camere",
+      deal: { fileSha256: await hex(b), fileSize: String(b.byteLength) },
+      prefill: { proprietar: owner },
+    });
+    const { id } = (await res.json()) as Created;
+    return { id, key: `contracts/${id}/original.pdf` };
+  };
+  const put = (id: string, body: Uint8Array, headers: Record<string, string> = {}) =>
+    call(`/admin/documents/${id}/file`, {
+      method: "PUT",
+      token,
+      body,
+      headers: { "Content-Type": "application/pdf", "Content-Length": String(body.byteLength), ...headers },
+    });
+  const stored = async (key: string) => {
+    const o = await env.FILES.get(key);
+    return o ? new Uint8Array(await o.arrayBuffer()) : null;
+  };
+
+  it("stores the uploaded contract when the hash matches", async () => {
+    const { id, key } = await setup();
+    const res = await put(id, bytes);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(await stored(key)).toEqual(bytes);
+    expect(await env.DB.prepare("SELECT file_key FROM documents WHERE id = ?").bind(id).first()).toEqual({ file_key: key });
+    const ev = await env.DB.prepare("SELECT meta FROM events WHERE document_id = ? AND type = 'file_uploaded'").bind(id).first<{ meta: string }>();
+    expect(JSON.parse(ev!.meta)).toEqual({ size: bytes.byteLength });
+    const detail = (await (await send("GET", `/admin/documents/${id}`, token)).json()) as DocDetail;
+    expect(detail.fileUploaded).toBe(true);
+  });
+
+  it("rejects bytes that do not match the hash", async () => {
+    const { id, key } = await setup();
+    const bad = new TextEncoder().encode("%PDF-1.4 contract bytez");
+    expect(bad.byteLength).toBe(bytes.byteLength);
+    const res = await put(id, bad);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "fisier_corupt", mesaj: "Fișierul primit nu corespunde amprentei. Încearcă din nou." });
+    expect(await env.FILES.get(key)).toBeNull();
+    expect(await env.DB.prepare("SELECT file_key FROM documents WHERE id = ?").bind(id).first()).toEqual({ file_key: null });
+  });
+
+  it("accepts the same file twice and keeps it when a bad retry follows", async () => {
+    const { id, key } = await setup();
+    expect((await put(id, bytes)).status).toBe(200);
+    expect((await put(id, bytes)).status).toBe(200);
+    const bad = new TextEncoder().encode("%PDF-1.4 contract bytez");
+    expect((await put(id, bad)).status).toBe(400);
+    expect(await stored(key)).toEqual(bytes);
+  });
+
+  it("refuses a new file after a signature", async () => {
+    const { id, key } = await setup();
+    await env.DB.prepare("UPDATE signers SET state = 'signed' WHERE document_id = ? AND role = 'proprietar'").bind(id).run();
+    const res = await put(id, bytes);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "fisier_blocat", mesaj: "Contractul nu mai poate fi schimbat după prima semnătură." });
+    expect(await env.FILES.get(key)).toBeNull();
+  });
+
+  it("refuses a body over 5 MB", async () => {
+    const { id } = await setup();
+    const res = await put(id, bytes, { "Content-Length": "5242881" });
+    expect(res.status).toBe(413);
+    expect(((await res.json()) as { error: string }).error).toBe("fisier_mare");
+  });
+
+  it("refuses a missing Content-Length, a wrong size, a cancelled or non-contract document", async () => {
+    const { id } = await setup();
+    const stream = new ReadableStream({
+      start(c) {
+        c.enqueue(bytes);
+        c.close();
+      },
+    });
+    const noLength = await call(`/admin/documents/${id}/file`, {
+      method: "PUT",
+      token,
+      body: stream,
+      duplex: "half",
+      headers: { "Content-Type": "application/pdf" },
+    } as RequestInit);
+    expect(noLength.status).toBe(411);
+    expect((await put(id, bytes, { "Content-Length": String(bytes.byteLength + 1) })).status).toBe(400);
+    expect((await put("nope", bytes)).status).toBe(404);
+    const sale = (await (await createSale()).json()) as Created;
+    expect((await put(sale.id, bytes)).status).toBe(400);
+    await send("POST", `/admin/documents/${id}/cancel`, token);
+    const res = await put(id, bytes);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("document_anulat");
+  });
+
+  it("serves contracts as PDF", async () => {
+    const { id, key } = await setup();
+    await put(id, bytes);
+    const res = await send("GET", `/admin/files/${encodeURIComponent(key)}`, token);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/pdf");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+  });
+});
+
 describe("rate_limits purge", () => {
   const now = () => Math.floor(Date.now() / 1000);
   const put = (key: string, ws: number) =>

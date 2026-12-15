@@ -7,8 +7,9 @@ export const KIND_LABEL: Record<DocKind, string> = {
   fisa_vizionare: "Fișă de vizionare",
   rezervare_vanzare: "Rezervare vânzare",
   rezervare_inchiriere: "Rezervare închiriere",
+  contract_proprietar: "Contract proprietar",
 };
-export const ROLE_LABEL: Record<SignerRole, string> = { client: "Client", proprietar: "Proprietar" };
+export const ROLE_LABEL: Record<SignerRole, string> = { client: "Client", proprietar: "Proprietar", agentie: "Agenție" };
 export const REQUEST_KIND_LABEL: Record<RequestKind, string> = { vizionare: "Vizionare", rezervare: "Rezervare" };
 export const REQUEST_STATUS_LABEL = { nou: "Nou", preluat: "Preluat", respins: "Respins" } as const;
 
@@ -44,6 +45,8 @@ export const DEAL_LABEL: Record<string, string> = {
   despagubireLitere: "Despăgubire, în litere",
   dataPrelungire: "Data prelungirii",
   observatii: "Observații",
+  fileSha256: "Amprenta SHA-256 a fișierului",
+  fileSize: "Dimensiunea fișierului (octeți)",
 };
 export const dealLabel = (key: string): string => DEAL_LABEL[key] ?? key;
 
@@ -69,7 +72,7 @@ export interface Badge {
   label: string;
   tone: "wait" | "done" | "off";
 }
-const WAITING: Record<SignerRole, string> = { client: "Așteaptă clientul", proprietar: "Așteaptă proprietarul" };
+const WAITING: Record<SignerRole, string> = { client: "Așteaptă clientul", proprietar: "Așteaptă proprietarul", agentie: "Așteaptă agenția" };
 
 /** One badge per missing signature while open; a single "Semnat" / "Anulat" otherwise. */
 export function docBadges(d: Pick<DocSummary, "status" | "signers">): Badge[] {
@@ -81,17 +84,17 @@ export function docBadges(d: Pick<DocSummary, "status" | "signers">): Badge[] {
 
 export type PickerProperty = Pick<Property, "slug" | "title" | "deal" | "price" | "status">;
 
-/** Only active properties (available or reserved, as in the public portfolio); sales for a sale reservation, rentals for a rental. */
+/** Only active properties (available or reserved, as in the public portfolio); sales for a sale reservation, rentals for a rental, all otherwise. */
 export function propertiesForKind<T extends Pick<Property, "deal" | "status">>(kind: DocKind, list: T[]): T[] {
   const active = list.filter((p) => p.status === "disponibil" || p.status === "rezervat");
-  if (kind === "fisa_vizionare") return active;
+  if (kind === "fisa_vizionare" || kind === "contract_proprietar") return active;
   const deal: Deal = kind === "rezervare_vanzare" ? "vanzare" : "inchiriere";
   return active.filter((p) => p.deal === deal);
 }
 
-/** Price (sale) or rent (rental) from the portfolio; nothing for a viewing sheet, a free-text property or "preț la cerere". */
+/** Price (sale) or rent (rental) from the portfolio; nothing for a viewing sheet, a contract, a free-text property or "preț la cerere". */
 export function prefillDeal(kind: DocKind, p: PickerProperty | null): Record<string, string> {
-  if (!p || p.price.onRequest || kind === "fisa_vizionare") return {};
+  if (!p || p.price.onRequest || kind === "fisa_vizionare" || kind === "contract_proprietar") return {};
   const amount = new Intl.NumberFormat("ro-RO", { useGrouping: "min2" }).format(p.price.amount);
   return { [kind === "rezervare_vanzare" ? "pret" : "chirie"]: amount };
 }

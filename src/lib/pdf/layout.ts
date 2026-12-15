@@ -1,4 +1,4 @@
-import { renderBlocks, type DocData, type SignerRole } from "../documente";
+import { renderBlocks, ROLE_UPPER, type DocData, type SignerRole } from "../documente";
 
 export interface Evidence {
   documentId: string;
@@ -42,7 +42,7 @@ const LEADING = 1.4;
 const SIG_W = 150;
 const SIG_H = 60;
 
-export const ROLE_LABEL: Record<SignerRole, string> = { client: "CLIENT", proprietar: "PROPRIETAR" };
+export const ROLE_LABEL = ROLE_UPPER;
 
 /** `29.03.2026, 11:30` in Europe/Bucharest. */
 export function formatBucharest(iso: string): string {
@@ -187,7 +187,7 @@ export function layoutDocument(
           ? `${ROLE_LABEL[s.role]}: nesemnat încă`
           : evidence.inProgress
             ? `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest)`
-            : `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest), telefon ${s.telefon}, IP ${s.ip}`,
+            : `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest)${s.telefon ? `, telefon ${s.telefon}` : ""}, IP ${s.ip}`,
         SMALL,
         false,
       ),

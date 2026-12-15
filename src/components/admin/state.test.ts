@@ -86,6 +86,11 @@ describe("property picker", () => {
     expect(propertiesForKind("rezervare_inchiriere", list).map((p) => p.slug)).toEqual(["b"]);
     expect(propertiesForKind("fisa_vizionare", list)).toHaveLength(3);
   });
+  it("contracts offer every active property", () => {
+    const mixed: PickerProperty[] = [...list, { ...list[0], slug: "vand", status: "vandut" }];
+    expect(propertiesForKind("contract_proprietar", mixed).map((p) => p.slug)).toEqual(["a", "b", "c"]);
+    expect(prefillDeal("contract_proprietar", list[0])).toEqual({});
+  });
   it("pre-fills price or rent from the portfolio, nothing when on request or free text", () => {
     expect(prefillDeal("rezervare_vanzare", list[0])).toEqual({ pret: "250.000" });
     expect(prefillDeal("rezervare_inchiriere", list[1])).toEqual({ chirie: "900" });

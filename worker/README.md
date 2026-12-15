@@ -132,9 +132,34 @@ De lămurit cu Vlad și agenția:
   4. Dacă a fost greșit, revino cu `npx wrangler d1 time-travel restore vlad-semnare --bookmark <BOOKMARK_DIN_PASUL_1>`.
 - **Ștergerea nu ajunge în copii**: un document șters din admin dispare din D1 și R2, dar rămâne în ZIP-urile de export făcute înainte și în D1 Time Travel (până la 7 zile).
 - **Export lunar**: Vlad apasă „Export" în `/admin/` o dată pe lună și păstrează ZIP-ul (`export-AAAA-LL-ZZ.zip`) undeva controlat de el, nu în repo. E singurul backup dincolo de cele 7 zile și singurul care acoperă R2.
-- Opțional, doar baza de date: `npx wrangler d1 export vlad-semnare --remote --output <FIȘIER>.sql`. Conține date personale: nu-l lăsa în repo.
+- Opțional, doar baza de date, ca pereche de fișiere (un export într-un singur fișier nu se poate reimporta așa cum e, vezi secțiunea 9): `npx wrangler d1 export vlad-semnare --remote --no-data --output <FIȘIER>-schema.sql` și `npx wrangler d1 export vlad-semnare --remote --no-schema --output <FIȘIER>-date.sql`. Conțin date personale: nu le lăsa în repo.
 
 ## 8. Oprire și rollback
 
 - **Oprește funcțiile din site**: șterge variabilele `NEXT_PUBLIC_API_URL` și `NEXT_PUBLIC_TURNSTILE_SITE_KEY` din GitHub (Variables), apoi rulează din nou „Deploy pe GitHub Pages". Fără `NEXT_PUBLIC_API_URL`, site-ul arată ca înainte: fără buton de cerere, `/admin/` zice „indisponibil". Linkurile de semnare deja trimise nu mai merg din site, dar datele rămân în D1.
 - **Rollback Worker**: `npx wrangler rollback` (alegi versiunea din listă) sau `npx wrangler rollback <VERSION_ID> --message "motiv"`. Nu schimbă schema D1. După rollback, verifică că `npx wrangler secret list` arată cele trei nume.
+
+## 9. Lansarea contractului proprietar (după merge)
+
+Migrarea `0002_contract_proprietar.sql` schimbă schema pe baza live, deci în ordinea asta:
+
+Rulează pașii 1 și 2 unul după altul, fără ca cineva să semneze sau să creeze documente între ei, altfel numerele de la pasul 1 nu mai corespund backupului.
+
+1. **Numără rândurile (doar citire)**: `npx wrangler d1 execute vlad-semnare --remote --command "SELECT 'documents', count(*) FROM documents UNION ALL SELECT 'signers', count(*) FROM signers UNION ALL SELECT 'events', count(*) FROM events"`. Notează cele trei numere.
+2. **Backup**, ca pereche de fișiere: schema `npx wrangler d1 export vlad-semnare --remote --no-data --output backup-<DATA>-schema.sql` și datele `npx wrangler d1 export vlad-semnare --remote --no-schema --output backup-<DATA>-date.sql`. Un export într-un singur fișier nu se poate reimporta așa cum e: creează `documents` înaintea `requests`, iar importul cade cu `no such table: main.requests` (încercat local cu Wrangler 4.173.1). Fișierele conțin date personale: păstrează-le în afara repo-ului. Primul drum de restaurare rămâne D1 Time Travel (secțiunea 7); perechea asta e al doilea, iar pasul 3 dovedește că se restaurează.
+3. **Repetiție locală** cu exact fișierele de la pasul 2, înainte să atingi baza reală. Comenzile rulează din `worker/`; `--persist-to` ține copia separat de baza ta de dezvoltare.
+   1. Încarcă-le într-o bază locală nouă, întâi schema, apoi datele: `npx wrangler d1 execute vlad-semnare --local --persist-to .wrangler/repetitie --file backup-<DATA>-schema.sql -y`, apoi aceeași comandă cu `backup-<DATA>-date.sql`.
+   2. Aplică migrarea pe copie: `npx wrangler d1 migrations apply vlad-semnare --local --persist-to .wrangler/repetitie`. Trebuie să apară doar `0002_contract_proprietar.sql`.
+   3. Numără: `npx wrangler d1 execute vlad-semnare --local --persist-to .wrangler/repetitie --command "SELECT 'documents', count(*) FROM documents UNION ALL SELECT 'signers', count(*) FROM signers UNION ALL SELECT 'events', count(*) FROM events"` dă aceleași trei numere de la pasul 1.
+   4. Cheile străine: `npx wrangler d1 execute vlad-semnare --local --persist-to .wrangler/repetitie --command "PRAGMA foreign_key_check;"` nu întoarce niciun rând (`"results": []`).
+   5. Continuă doar dacă 3 și 4 trec. Apoi șterge copia: `rm -rf .wrangler/repetitie`.
+4. **Migrare**: `npx wrangler d1 migrations apply vlad-semnare --remote` (cere confirmare, `y`). **Dacă migrarea dă eroare, NU rula `npm run deploy`**: restaurează cu D1 Time Travel (secțiunea 7). Workerul nou citește `documents.file_key`, deci pus în funcțiune pe baza nemigrată strică toate linkurile de semnare.
+5. **Deploy**: `npm run deploy`.
+6. **Verificare**: `npx wrangler d1 execute vlad-semnare --remote --command "SELECT sql FROM sqlite_master WHERE name='documents'"` arată `contract_proprietar`; aceeași interogare de numărare de la pasul 1 dă aceleași trei numere notate acolo; `npx wrangler d1 execute vlad-semnare --remote --command "PRAGMA foreign_key_check;"` nu întoarce niciun rând; PDF-ul documentului deja semnat se deschide și are același hash salvat.
+7. **Probă pe R2-ul real** (în Git Bash, într-un folder cu un PDF mic, `contract.pdf`):
+   1. În admin, creează un contract de probă cu `contract.pdf`. Notează `<ID>` din adresa `/admin/document/?id=<ID>` și `<T>`, partea de după `?t=` din linkul proprietarului. Tokenul de admin e în browser: DevTools → Application → Local Storage → `vlad-admin-token`.
+   2. Pregătește: `API=<WORKERS_DEV_URL>; TOK=<TOKEN_ADMIN>; ID=<ID>; T=<T>`, apoi un fișier de aceeași lungime cu alți octeți: `cp contract.pdf gresit.pdf && printf 'X' | dd of=gresit.pdf bs=1 seek=200 conv=notrunc` (`cmp contract.pdf gresit.pdf` trebuie să arate o diferență).
+   3. Fișierul greșit: `curl -s -w '\n%{http_code}\n' -X PUT "$API/admin/documents/$ID/file" -H "Authorization: Bearer $TOK" -H "Content-Type: application/pdf" --data-binary @gresit.pdf` dă `400` cu `"error":"fisier_corupt"`. Dacă dă `500`, mesajul de eroare al R2 diferă de cel din miniflare: oprește-te, `admin-documents.ts` trebuie ajustat înainte de folosirea reală.
+   4. Fișierul servit e tot cel bun: `curl -s -o primit.pdf -w '%{http_code}\n' "$API/sign/$T/file"` dă `200` și `cmp contract.pdf primit.pdf` nu afișează nimic. Dacă la creare încărcarea nu reușise, răspunsul e `404` (`fisier_lipsa`): nu există niciun obiect.
+   5. Fișierul bun: aceeași comandă de la 3 cu `@contract.pdf` dă `200` și `{"ok":true}`.
+   6. Șterge documentul de probă din admin („Șterge definitiv") și fișierele `gresit.pdf` și `primit.pdf`.

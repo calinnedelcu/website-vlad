@@ -67,6 +67,16 @@ describe("layoutDocument", () => {
     expect(all.indexOf("Evidența semnării")).toBe(all.lastIndexOf("Evidența semnării"));
   });
 
+  it("agency evidence line has no phone", () => {
+    const d = data("rezervare_vanzare");
+    const ev = evidence(d);
+    ev.signers[0].telefon = "";
+    const lines = textOf(layoutDocument(d, ev, measure, PAGE_W).flat()).split("\n");
+    const empty = lines.find((l) => l.includes(`${ev.signers[0].nume}, semnat la`))!;
+    expect(empty).toContain("(Europe/Bucharest), IP 203.0.113.7");
+    expect(empty).not.toContain("telefon");
+    expect(lines.some((l) => l.includes("telefon 0712345678"))).toBe(true);
+  });
   it("prints signing times in Europe/Bucharest", () => {
     const d = data("fisa_vizionare");
     const summer = textOf(layoutDocument(d, evidence(d, "2026-03-29T08:30:00Z"), measure, PAGE_W).flat());

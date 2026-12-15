@@ -1,6 +1,9 @@
-export type DocKind = "fisa_vizionare" | "rezervare_vanzare" | "rezervare_inchiriere";
+export type DocKind = "fisa_vizionare" | "rezervare_vanzare" | "rezervare_inchiriere" | "contract_proprietar";
 
-export type SignerRole = "client" | "proprietar";
+export type SignerRole = "client" | "proprietar" | "agentie";
+
+/** Upper-case name of a role as printed in the document text and the PDF. */
+export const ROLE_UPPER: Record<SignerRole, string> = { client: "CLIENT", proprietar: "PROPRIETAR", agentie: "AGENȚIE" };
 
 export interface SignerFields {
   nume: string;
@@ -29,6 +32,8 @@ export interface Template {
   roles: SignerRole[];
   dealKeys: string[];
   signerKeys: (keyof SignerFields)[];
+  /** Keys for a role when they differ from `signerKeys`. */
+  roleKeys?: Partial<Record<SignerRole, (keyof SignerFields)[]>>;
   blocks: Block[];
 }
 

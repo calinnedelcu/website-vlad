@@ -18,6 +18,7 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "rezervare_vanzare", label: "Rezervări vânzare" },
   { key: "rezervare_inchiriere", label: "Rezervări închiriere" },
   { key: "fisa_vizionare", label: "Fișe vizionare" },
+  { key: "contract_proprietar", label: "Contracte proprietari" },
 ];
 
 export function AdminHome() {

@@ -14,6 +14,7 @@ const detail = (over: Partial<DocDetail> = {}): DocDetail => ({
   documentSha256: "ab".repeat(32),
   createdAt: "2026-01-01T00:00:00Z",
   cancelledAt: null,
+  fileUploaded: false,
   signers: [
     { id: "s1", role: "proprietar", state: "signed", expiresAt: "x", fields: { nume: "Ana Pop", telefon: "0711" }, consentAt: "t", signedAt: "2026-01-02T10:00:00Z", signatureKey: "k1", ip: "1.2.3.4", userAgent: "ua", textSha256: "h" },
     { id: "s2", role: "client", state: "signed", expiresAt: "x", fields: { nume: "Ion Ene", telefon: "0722" }, consentAt: "t", signedAt: "2026-01-02T11:00:00Z", signatureKey: "k2", ip: null, userAgent: null, textSha256: "h" },
@@ -60,6 +61,12 @@ describe("buildExportFiles", () => {
   it("skips the PDF and missing signatures for unsigned documents", () => {
     const files = buildExportFiles([{ detail: detail({ status: "partial" }), pdf: null, signatures: {} }], [], new Date());
     expect(Object.keys(files)).toEqual(["data.json"]);
+  });
+  it("export includes the contract original", () => {
+    const d = detail({ kind: "contract_proprietar", status: "trimis", fileUploaded: true, signers: [] });
+    const original = new Uint8Array([7, 8]);
+    const files = buildExportFiles([{ detail: d, pdf: null, signatures: {}, original }], [], new Date());
+    expect(files[`pdf/${fileBase(d)}-original.pdf`]).toBe(original);
   });
   it("lists skipped documents with the error in data.json", () => {
     const files = buildExportFiles([], [], new Date(), [{ id: "abc", error: "Fișierul nu există." }]);

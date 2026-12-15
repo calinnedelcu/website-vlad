@@ -30,4 +30,17 @@ describe("privacy page", () => {
     expect(text).toContain("6 luni de la trimitere");
     expect(text).toContain("chiria lunară este de cel puțin 10.000 de euro");
   });
+
+  it("covers the owner contract: data, legal basis and retention", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
+    const page = (await import("./page")).default;
+    const text = renderToStaticMarkup(createElement(page)).replace(/<[^>]+>/g, "");
+    expect(text).toContain("datele proprietarului din blocul semnatarului sunt aceleași ca la rezervarea de vânzare");
+    expect(text).toContain("fișierul contractului încărcat de agenție");
+    expect(text).toContain("Îl văd doar părțile contractului și agenția");
+    expect(text).toContain("contractul cu proprietarul: încheierea contractului (lit. b)");
+    expect(text).toContain("obligația legală din Legea nr. 129/2019 (lit. c), pentru că proprietarul este vânzătorul");
+    expect(text).toContain("Contractele cu proprietarii: 5 ani de la încetarea contractului cu agenția");
+    expect(text).toContain("art. 21 din Legea nr. 129/2019 ca la rezervări");
+  });
 });

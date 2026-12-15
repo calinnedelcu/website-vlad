@@ -26,6 +26,23 @@ export class TemplateVersionError extends Error {
   }
 }
 
+export const FILE_MISMATCH_MESSAGE = "Fișierul contractului nu corespunde. Scrie-i lui Vlad.";
+
+/** The uploaded contract differs from the one whose hash was signed: its pages must not go into the final PDF. */
+export class FileMismatchError extends Error {
+  constructor() {
+    super(FILE_MISMATCH_MESSAGE);
+    this.name = "FileMismatchError";
+  }
+}
+
+/** Throws `FileMismatchError` unless the lowercase hex SHA-256 of `bytes` is `sha256`. */
+export async function verifyOriginal(bytes: Uint8Array, sha256: string): Promise<void> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  if (hex !== sha256) throw new FileMismatchError();
+}
+
 /**
  * Template data, evidence section and withheld parties for `renderPdf`. Only signers who signed fill their block;
  * an unsigned one has an empty `signedAt`. A missing IP reads "necunoscut".
