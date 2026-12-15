@@ -271,6 +271,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       <div>
         <p className="eyebrow text-muted">Semnare document</p>
         <h1 className="display-md text-ink mt-3">{template.title}</h1>
+        {isContract && info.propertyTitle && <p className="text-ink mt-2">Proprietatea: {info.propertyTitle}</p>}
         <p className="text-ink-soft mt-3">Completează datele tale, citește documentul și semnează cu degetul.</p>
         <div className="mt-4">
           <Download token={token} complete={false} />

@@ -25,6 +25,7 @@ interface Link {
   status: string;
   documentSha256: string | null;
   fileKey: string | null;
+  propertyTitle: string;
 }
 interface SignerRow {
   id: string;
@@ -47,7 +48,7 @@ const bodySchema = z.object({
 const invalid = (mesaj = "Datele trimise nu sunt valide.") => new HttpError(400, "invalid", mesaj);
 
 const LINK_SELECT = `SELECT s.id, s.role, s.state, s.expires_at, s.token_hash, d.id AS document_id, d.kind, d.deal_fields,
-            d.template_version, d.status, d.document_sha256, d.file_key
+            d.template_version, d.status, d.document_sha256, d.file_key, d.property_title
      FROM signers s JOIN documents d ON d.id = s.document_id`;
 
 /** Finds the signer by token and refuses unknown, cancelled and expired links (in that order). */
@@ -88,6 +89,7 @@ function toLink(r: Record<string, string>): Link {
     status: r.status,
     documentSha256: r.document_sha256,
     fileKey: r.file_key,
+    propertyTitle: r.property_title,
   };
 }
 
@@ -146,6 +148,8 @@ export async function getSign(env: Env, token: string): Promise<Response> {
     complete: link.status === "semnat",
     signed: link.state === "signed",
     fileReady: link.kind !== "contract_proprietar" || link.fileKey !== null,
+    // Only the owner contract names the property on its page; the other kinds keep their exact response.
+    ...(link.kind === "contract_proprietar" ? { propertyTitle: link.propertyTitle } : {}),
   });
 }
 

@@ -105,6 +105,15 @@ describe("GET /sign/:token", () => {
     expect((await detail(id)).events.map((e) => e.type)).toContain("link_opened");
   });
 
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere"])("keeps the same fields for %s, without the property", async (kind) => {
+    const res = await admin("POST", "/admin/documents", { kind, propertyTitle: "Apartament", deal: {} });
+    const b = (await res.json()) as Created;
+    const info = (await (await call(`/sign/${b.links[0].token}`)).json()) as Record<string, unknown>;
+    expect(Object.keys(info).sort()).toEqual(
+      ["complete", "deal", "fields", "fileReady", "kind", "otherSigned", "role", "signed", "templateVersion"],
+    );
+  });
+
   it("404 link_invalid for an unknown token", async () => {
     const res = await call(`/sign/${"A".repeat(43)}`);
     expect(res.status).toBe(404);
@@ -526,6 +535,11 @@ describe("contract_proprietar", () => {
         canonicalText({ template: getTemplate("contract_proprietar"), deal: contractDeal, signers: { [role]: fields } as never }, role),
       ),
     });
+  it("the owner's sign info names the property", async () => {
+    const { token } = await createContract();
+    const info = (await (await call(`/sign/${token}`)).json()) as { propertyTitle?: string };
+    expect(info.propertyTitle).toBe("Apartament 3 camere");
+  });
   const ownerSign = async (token: string) => call(`/sign/${token}`, { method: "POST", body: await contractBody("proprietar", owner) });
   const agencySign = async (id: string) =>
     call(`/admin/documents/${id}/sign`, {

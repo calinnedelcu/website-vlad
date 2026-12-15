@@ -185,6 +185,8 @@ export interface SignInfo {
   signed: boolean;
   /** False only for a contract whose file is not uploaded yet. */
   fileReady: boolean;
+  /** Sent only for the owner contract, whose page names the property. */
+  propertyTitle?: string;
 }
 export interface SignBody {
   fields: Record<string, string>;
