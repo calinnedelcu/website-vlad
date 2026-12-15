@@ -19,6 +19,7 @@ const WIDE = new Set(["adresa", "observatii", "iban", "titularCont", "sursaPlata
 const SURSA_PLATA = ["surse proprii", "credit imobiliar", "parte din surse proprii, parte din credit imobiliar"];
 
 interface Created {
+  kind: DocKind;
   id: string;
   links: SignerLink[];
   title: string;
@@ -95,7 +96,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
         propertyTitle,
         deal: parsed.data as Record<string, string>,
       });
-      setCreated({ id: r.id, links: r.links, title: propertyTitle, clientPhone: request?.phone });
+      setCreated({ kind, id: r.id, links: r.links, title: propertyTitle, clientPhone: request?.phone });
     } catch (err) {
       setError(fail(err));
     } finally {
@@ -112,7 +113,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           {created.links.map((l) => (
-            <LinkCard key={l.role} role={l.role} token={l.token} expiresAt={l.expiresAt} propertyTitle={created.title} phone={l.role === "client" ? created.clientPhone : undefined} />
+            <LinkCard key={l.role} kind={created.kind} role={l.role} token={l.token} expiresAt={l.expiresAt} propertyTitle={created.title} phone={l.role === "client" ? created.clientPhone : undefined} />
           ))}
         </div>
         <div className="flex flex-wrap gap-3">

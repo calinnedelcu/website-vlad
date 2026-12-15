@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { SignerRole } from "../../lib/documente";
+import type { DocKind, SignerRole } from "../../lib/documente";
 import { ROLE_LABEL } from "./state";
 import { BUTTON, BUTTON_LINE, fmtDateTime } from "./ui";
 import { signerUrl, whatsappLink, whatsappMessage } from "./whatsapp";
 
 /** One signer link with "Trimite pe WhatsApp" and copy. Only rendered while the plain token is known. */
 export function LinkCard({
+  kind,
   role,
   token,
   expiresAt,
@@ -15,6 +16,7 @@ export function LinkCard({
   propertyTitle,
   download = false,
 }: {
+  kind: DocKind;
   role: SignerRole;
   token: string;
   expiresAt: string;
@@ -23,7 +25,7 @@ export function LinkCard({
   /** The signer already signed: the link only downloads the finished copy. */
   download?: boolean;
 }) {
-  const url = signerUrl(token);
+  const url = signerUrl(token, kind);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
 
   const copy = async () => {

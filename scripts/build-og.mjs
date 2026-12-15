@@ -93,9 +93,21 @@ await card("public/og.jpg", {
   headline: "Vlad Nedelcu",
   taglineText: "Apartamente în București. Hale pe Centură.",
 });
-/** The card a signing link shows on WhatsApp (src/app/semneaza/page.tsx). */
+/** The card an old signing link without the document kind shows on WhatsApp (src/app/semneaza/page.tsx). */
 await card("public/og-semneaza.jpg", {
   eyebrowText: "VLAD NEDELCU · TRÎMBIȚAȘU ESTATE",
   headline: "Semnează online",
   taglineText: "Citește documentul și semnează cu degetul.",
 });
+/** One card per document kind. Keep in step with SIGN_PAGES in src/lib/semnare-pagini.ts (a test checks every image exists). */
+for (const [slug, title] of [
+  ["fisa-vizionare", "Fișa de vizionare"],
+  ["rezervare-vanzare", "Rezervare de vânzare"],
+  ["rezervare-inchiriere", "Rezervare de închiriere"],
+]) {
+  await card(`public/og-semneaza-${slug}.jpg`, {
+    eyebrowText: "SEMNEAZĂ ONLINE · VLAD NEDELCU",
+    headline: title,
+    taglineText: "Citește documentul și semnează cu degetul.",
+  });
+}
