@@ -132,7 +132,7 @@ De lămurit cu Vlad și agenția:
   4. Dacă a fost greșit, revino cu `npx wrangler d1 time-travel restore vlad-semnare --bookmark <BOOKMARK_DIN_PASUL_1>`.
 - **Ștergerea nu ajunge în copii**: un document șters din admin dispare din D1 și R2, dar rămâne în ZIP-urile de export făcute înainte și în D1 Time Travel (până la 7 zile).
 - **Export lunar**: Vlad apasă „Export" în `/admin/` o dată pe lună și păstrează ZIP-ul (`export-AAAA-LL-ZZ.zip`) undeva controlat de el, nu în repo. E singurul backup dincolo de cele 7 zile și singurul care acoperă R2.
-- Opțional, doar baza de date: `npx wrangler d1 export vlad-semnare --remote --output <FIȘIER>.sql`. Conține date personale: nu-l lăsa în repo.
+- Opțional, doar baza de date, ca pereche de fișiere (un export într-un singur fișier nu se poate reimporta așa cum e, vezi secțiunea 9): `npx wrangler d1 export vlad-semnare --remote --no-data --output <FIȘIER>-schema.sql` și `npx wrangler d1 export vlad-semnare --remote --no-schema --output <FIȘIER>-date.sql`. Conțin date personale: nu le lăsa în repo.
 
 ## 8. Oprire și rollback
 
