@@ -49,10 +49,10 @@ export default function ConfidentialitatePage() {
             ai trimis cererea.
           </p>
           <p>
-            <strong>Documentele semnate</strong> (fișă de vizionare, rezervare de vânzare sau de închiriere): numele,
-            data nașterii, cetățenia, domiciliul, telefonul, emailul și, la fișa de vizionare, sursa de la care ai aflat
-            de proprietate; semnătura desenată de tine, data și ora semnării și adresa IP. Nu cerem CNP și nu cerem seria
-            sau numărul actului de identitate.
+            <strong>Documentele semnate</strong>: la rezervarea de vânzare și la cea de închiriere: numele, CNP-ul,
+            seria și numărul actului de identitate, cetățenia, domiciliul, telefonul și emailul; la fișa de vizionare:
+            numele, data nașterii, telefonul, emailul și sursa de la care ai aflat de proprietate. La toate, semnătura
+            desenată de tine, data și ora semnării și adresa IP.
           </p>
         </Section>
 

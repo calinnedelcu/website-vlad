@@ -2,7 +2,7 @@ import type { Template } from "../types";
 
 export const rezervareInchiriere: Template = {
   kind: "rezervare_inchiriere",
-  version: "rezervare_inchiriere@1",
+  version: "rezervare_inchiriere@2",
   title: "CONTRACT DE REZERVARE PROPRIETATE ÎN VEDEREA ÎNCHIRIERII",
   roles: ["proprietar", "client"],
   dealKeys: [
@@ -33,7 +33,7 @@ export const rezervareInchiriere: Template = {
     "dataPrelungire",
     "observatii",
   ],
-  signerKeys: ["nume", "dataNasterii", "cetatenie", "domiciliu", "telefon", "email"],
+  signerKeys: ["nume", "cnp", "actIdentitate", "cetatenie", "domiciliu", "telefon", "email"],
   blocks: [
     { t: "heading", text: "CONTRACT DE REZERVARE PROPRIETATE ÎN VEDEREA ÎNCHIRIERII" },
     { t: "para", text: "Nr. {deal.nrContract} Data: {deal.rezervareDela}" },
@@ -42,13 +42,13 @@ export const rezervareInchiriere: Template = {
     {
       t: "signer",
       role: "proprietar",
-      text: "Dl./Dna. {signer.nume}, cetățean {signer.cetatenie}, domiciliat/ă în {signer.domiciliu}, născut/ă la data de {signer.dataNasterii}, în calitate de promiteNT LOCATOR denumită în cele ce urmează PROPRIETAR, convin următoarele pe de o parte,",
+      text: "Dl./Dna. {signer.nume}, cetățean {signer.cetatenie}, domiciliat/ă în {signer.domiciliu}, CNP {signer.cnp}, act de identitate seria și nr. {signer.actIdentitate}, în calitate de promiteNT LOCATOR denumită în cele ce urmează PROPRIETAR, convin următoarele pe de o parte,",
     },
     { t: "para", text: "si" },
     {
       t: "signer",
       role: "client",
-      text: "Dl./Dna {signer.nume}, cetățean {signer.cetatenie}, domiciliat/ă în {signer.domiciliu}, născut/ă la data de {signer.dataNasterii}, în calitate de promiteNT LOCATAR denumită în cele ce urmează CHIRIAȘ, convin următoarele:",
+      text: "Dl./Dna {signer.nume}, cetățean {signer.cetatenie}, domiciliat/ă în {signer.domiciliu}, CNP {signer.cnp}, act de identitate seria și nr. {signer.actIdentitate}, în calitate de promiteNT LOCATAR denumită în cele ce urmează CHIRIAȘ, convin următoarele:",
     },
     { t: "heading", text: "2. OBIECTUL CONTRACTULUI" },
     { t: "para", text: "Obiectul contractului reprezinta rezervarea proprietatii detaliată la punctul 2.3 din acest contract." },

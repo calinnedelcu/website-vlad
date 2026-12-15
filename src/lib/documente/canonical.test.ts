@@ -51,8 +51,8 @@ describe("documente", () => {
     expect(canonicalText(d, "client")).toContain("Ștefan Țurcanu");
   });
 
-  // The sale reservation asks for CNP and ID on purpose (decided 2026-12-15); the others still must not.
-  it.each(kinds.filter((k) => k !== "rezervare_vanzare"))("no CNP or ID wording (%s)", (kind) => {
+  // Both reservations ask for CNP and ID on purpose (decided 2026-12-15/16); the viewing sheet must not.
+  it.each(kinds.filter((k) => k === "fisa_vizionare"))("no CNP or ID wording (%s)", (kind) => {
     const text = getTemplate(kind).blocks.map((b) => b.text).join("\n");
     expect(text).not.toMatch(/\bCNP\b|\bseria\b|\bC\.I\.|\bCI\b/);
   });
@@ -63,7 +63,7 @@ describe("documente", () => {
   });
 
   it("version prefix", () => {
-    expect(canonicalText(filled("rezervare_inchiriere")).startsWith("rezervare_inchiriere@1\n")).toBe(true);
+    expect(canonicalText(filled("rezervare_inchiriere")).startsWith("rezervare_inchiriere@2\n")).toBe(true);
   });
 
   it("renderBlocks keeps block types", () => {
