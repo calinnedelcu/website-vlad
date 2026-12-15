@@ -26,6 +26,8 @@ export interface ExportItem {
   /** Rendered PDF; null when the document is not fully signed. */
   pdf: Uint8Array | null;
   signatures: Partial<Record<SignerRole, Uint8Array>>;
+  /** The uploaded owner contract, for a `contract_proprietar` whose file is in R2. */
+  original?: Uint8Array;
 }
 
 /** A document that could not be fetched or rendered; it is listed in data.json instead of aborting the export. */
@@ -34,7 +36,7 @@ export interface SkippedDoc {
   error: string;
 }
 
-/** The archive layout: `data.json`, `pdf/<base>.pdf`, `semnaturi/<base>-<role>.png`. */
+/** The archive layout: `data.json`, `pdf/<base>.pdf`, `pdf/<base>-original.pdf` (uploaded contracts), `semnaturi/<base>-<role>.png`. */
 export function buildExportFiles(
   items: ExportItem[],
   requests: RequestRow[],
@@ -44,9 +46,10 @@ export function buildExportFiles(
   const out: Record<string, Uint8Array> = {};
   const json = { exportedAt: now.toISOString(), requests, documents: items.map((i) => i.detail), skipped };
   out["data.json"] = new TextEncoder().encode(JSON.stringify(json, null, 2));
-  for (const { detail, pdf, signatures } of items) {
+  for (const { detail, pdf, signatures, original } of items) {
     const base = fileBase(detail);
     if (pdf) out[`pdf/${base}.pdf`] = pdf;
+    if (original) out[`pdf/${base}-original.pdf`] = original;
     for (const [role, bytes] of Object.entries(signatures) as [SignerRole, Uint8Array][]) {
       out[`semnaturi/${base}-${role}.png`] = bytes;
     }

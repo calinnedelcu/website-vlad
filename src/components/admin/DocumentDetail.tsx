@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
-import { ApiError, cancelDocument, deleteDocument, deleteRequest, getDocument, regenerateLink, type SignerLink } from "../../lib/api";
+import { ApiError, cancelDocument, deleteDocument, deleteRequest, getDocument, regenerateLink, uploadContractFile, type SignerLink } from "../../lib/api";
 import type { SignerRole } from "../../lib/documente";
 import { useAdmin } from "./AdminShell";
+import { AgencySign } from "./AgencySign";
 import { Confirm } from "./Confirm";
+import { checkContractFile, readFile } from "./contractFile";
 import { Badges } from "./DocumentList";
 import { fileBase } from "./export";
-import { saveBytes, TemplateVersionError } from "../../lib/pdf/input";
-import { loadSignatures, makePdf } from "./files";
+import { saveBytes } from "../../lib/pdf/input";
+import { loadOriginal, loadSignatures, makePdf, pdfErrorMessage } from "./files";
 import { LinkCard } from "./LinkCard";
 import { dealLabel, ignoreMissing, KIND_LABEL, ROLE_LABEL } from "./state";
 import { BUTTON, BUTTON_DANGER, BUTTON_LINE, fmtDateTime } from "./ui";
@@ -29,6 +31,9 @@ export function DocumentDetail() {
   const [links, setLinks] = useState<Partial<Record<SignerRole, SignerLink>>>({});
   const [pdfBusy, setPdfBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [agencyOpen, setAgencyOpen] = useState(false);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   if (error) return <p className="text-bronze" role="alert">{error}</p>;
   if (!d) return <p role="status">Se încarcă…</p>;
@@ -42,11 +47,29 @@ export function DocumentDetail() {
     setPdfBusy(true);
     setActionError(null);
     try {
-      saveBytes(`${fileBase(d)}.pdf`, await makePdf(d, await loadSignatures(d)), "application/pdf");
+      saveBytes(`${fileBase(d)}.pdf`, await makePdf(d, await loadSignatures(d), await loadOriginal(d)), "application/pdf");
     } catch (e) {
-      setActionError(e instanceof ApiError ? fail(e) : e instanceof TemplateVersionError ? e.message : "Nu am putut crea PDF-ul. Încearcă din nou.");
+      setActionError(e instanceof ApiError ? fail(e) : pdfErrorMessage(e));
     } finally {
       setPdfBusy(false);
+    }
+  };
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadBusy(true);
+    setUploadError(null);
+    try {
+      const bytes = await readFile(file);
+      const check = await checkContractFile(bytes);
+      if (!check.ok) return setUploadError(check.message);
+      if (check.sha256 !== d.dealFields.fileSha256) return setUploadError("Alege exact fișierul folosit la crearea documentului.");
+      await uploadContractFile(d.documentId, bytes);
+      reload();
+    } catch (e) {
+      setUploadError(fail(e));
+    } finally {
+      setUploadBusy(false);
     }
   };
 
@@ -83,12 +106,38 @@ export function DocumentDetail() {
         </p>
       )}
 
+      {d.kind === "contract_proprietar" && !d.fileUploaded && d.status !== "anulat" && (
+        <section className="border-bronze space-y-2 border p-4">
+          <label className="text-ink block text-sm">
+            Încarcă fișierul contractului
+            <input
+              type="file"
+              accept="application/pdf"
+              className="mt-2 block text-sm"
+              disabled={uploadBusy}
+              onChange={(e) => {
+                void upload(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {uploadBusy && <p role="status" className="text-muted text-sm">Se încarcă fișierul…</p>}
+          {uploadError && (
+            <p className="text-bronze text-sm" role="alert">
+              {uploadError}
+            </p>
+          )}
+        </section>
+      )}
+
       <section className="space-y-4">
         <h2 className="text-ink text-lg">Semnatari</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {d.signers.map((s) => {
             const fresh = links[s.role];
             const expired = new Date(s.expiresAt).getTime() < data.now;
+            // The agency signs here in the admin: it has no link to show, expire or regenerate.
+            const agency = s.role === "agentie";
             return (
               <div key={s.id} className="border-line space-y-3 border p-4">
                 <p className="text-ink font-medium">
@@ -101,7 +150,11 @@ export function DocumentDetail() {
                     <br />
                     IP: {s.ip ?? "necunoscut"}
                   </p>
-                ) : d.status === "anulat" ? null : (
+                ) : d.status === "anulat" ? null : agency ? (
+                  <button type="button" className={BUTTON} onClick={() => setAgencyOpen((o) => !o)}>
+                    Semnează ca agenție
+                  </button>
+                ) : (
                   <p className={`text-sm ${expired ? "text-bronze" : "text-ink-soft"}`}>
                     {expired ? "Linkul a expirat" : `Linkul e valabil până la ${fmtDateTime(s.expiresAt)}`}
                   </p>
@@ -114,12 +167,21 @@ export function DocumentDetail() {
                     </div>
                   ))}
                 </dl>
-                {(s.state === "unused" ? d.status !== "anulat" : d.status === "semnat") && (
+                {agency && agencyOpen && s.state === "unused" && d.status !== "anulat" && (
+                  <AgencySign
+                    doc={d}
+                    onSigned={() => {
+                      setAgencyOpen(false);
+                      reload();
+                    }}
+                  />
+                )}
+                {!agency && (s.state === "unused" ? d.status !== "anulat" : d.status === "semnat") && (
                   <button type="button" className={BUTTON_LINE} onClick={() => setDialog({ t: "regen", role: s.role })}>
                     {s.state === "unused" ? "Generează link nou" : "Link nou pentru descărcarea copiei"}
                   </button>
                 )}
-                {fresh && d.status !== "anulat" && (
+                {!agency && fresh && d.status !== "anulat" && (
                   <LinkCard kind={d.kind} download={s.state === "signed"} role={fresh.role} token={fresh.token} expiresAt={fresh.expiresAt} propertyTitle={d.propertyTitle} phone={s.fields.telefon ?? (s.role === "client" ? clientPhone : undefined)} />
                 )}
               </div>

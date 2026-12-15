@@ -3,20 +3,22 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { createDocument, listRequests, type SignerLink } from "../../lib/api";
+import { createDocument, listRequests, uploadContractFile, type SignerLink } from "../../lib/api";
 import { getTemplate, type DocKind } from "../../lib/documente";
-import { dealFieldsSchema } from "../../lib/documente/schema";
+import { dealFieldsSchema, signerFieldsSchema } from "../../lib/documente/schema";
 import { formatPrice, properties, type Property } from "../../lib/properties";
 import { useAdmin } from "./AdminShell";
+import { checkContractFile, readFile } from "./contractFile";
 import { LinkCard } from "./LinkCard";
 import { dealLabel, KIND_LABEL, kindForRequest, matches, prefillDeal, propertiesForKind } from "./state";
 import { BUTTON, BUTTON_LINE, INPUT } from "./ui";
 import { useLoad } from "./useLoad";
 
-const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "fisa_vizionare"];
+const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "fisa_vizionare", "contract_proprietar"];
 const WIDE = new Set(["adresa", "observatii", "iban", "titularCont", "sursaPlata"]);
 /** Suggestions for the payment source; Vlad can still type anything. */
 const SURSA_PLATA = ["surse proprii", "credit imobiliar", "parte din surse proprii, parte din credit imobiliar"];
+const OWNER_LABEL: Record<string, string> = { nume: "Numele proprietarului", telefon: "Telefonul proprietarului" };
 
 interface Created {
   kind: DocKind;
@@ -24,6 +26,9 @@ interface Created {
   links: SignerLink[];
   title: string;
   clientPhone?: string;
+  ownerPhone?: string;
+  /** The contract was created but its file did not reach the server. */
+  uploadFailed?: boolean;
 }
 
 export function NewDocumentForm() {
@@ -55,6 +60,8 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Created | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [owner, setOwner] = useState({ nume: "", telefon: "" });
 
   const template = getTemplate(kind);
   const options = useMemo(() => propertiesForKind(kind, properties).filter((p) => matches(search, p.title, p.neighborhood)).slice(0, 8), [kind, search]);
@@ -76,9 +83,44 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
 
   const propertyTitle = custom ? customTitle.trim() : (prop?.title ?? "");
 
+  const submitContract = async () => {
+    if (!file) return setError("Alege fișierul PDF al contractului.");
+    // Only what Vlad typed: the schema rejects an empty value.
+    const typed = Object.fromEntries(Object.entries(owner).filter(([, v]) => v.trim()));
+    const prefill = signerFieldsSchema(kind, "proprietar").partial().safeParse(typed);
+    if (!prefill.success) return setError(`Corectează câmpul: ${OWNER_LABEL[String(prefill.error.issues[0]?.path[0])] ?? "proprietar"}.`);
+    setBusy(true);
+    setError(null);
+    try {
+      const bytes = await readFile(file);
+      const check = await checkContractFile(bytes);
+      if (!check.ok) return setError(check.message);
+      const r = await createDocument({
+        kind,
+        propertySlug: custom ? undefined : prop?.slug,
+        propertyTitle,
+        deal: { fileSha256: check.sha256, fileSize: String(check.size) },
+        prefill: { proprietar: prefill.data as Record<string, string> },
+      });
+      const done: Created = { kind, id: r.id, links: r.links, title: propertyTitle, ownerPhone: prefill.data.telefon as string | undefined };
+      try {
+        await uploadContractFile(r.id, bytes);
+        setCreated(done);
+      } catch (err) {
+        fail(err); // a 401 still ends the session
+        setCreated({ ...done, uploadFailed: true });
+      }
+    } catch (err) {
+      setError(fail(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!propertyTitle) return setError("Alege proprietatea sau scrie titlul ei.");
+    if (kind === "contract_proprietar") return submitContract();
     if (!deal.adresa?.trim()) return setError("Completează adresa exactă.");
     const values = Object.fromEntries(template.dealKeys.map((k) => [k, deal[k] ?? ""]));
     const parsed = dealFieldsSchema(kind).safeParse(values);
@@ -104,6 +146,20 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
     }
   };
 
+  if (created?.uploadFailed) {
+    return (
+      <div className="space-y-6">
+        <h1 className="display-md text-ink">Document creat</h1>
+        <p className="text-bronze" role="alert">
+          Documentul a fost creat, dar fișierul nu s-a încărcat. Încearcă din nou din pagina documentului.
+        </p>
+        <Link className={BUTTON} href={`/admin/document/?id=${encodeURIComponent(created.id)}`}>
+          Deschide documentul
+        </Link>
+      </div>
+    );
+  }
+
   if (created) {
     return (
       <div className="space-y-6">
@@ -113,7 +169,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           {created.links.map((l) => (
-            <LinkCard key={l.role} kind={created.kind} role={l.role} token={l.token} expiresAt={l.expiresAt} propertyTitle={created.title} phone={l.role === "client" ? created.clientPhone : undefined} />
+            <LinkCard key={l.role} kind={created.kind} role={l.role} token={l.token} expiresAt={l.expiresAt} propertyTitle={created.title} phone={l.role === "client" ? created.clientPhone : l.role === "proprietar" ? created.ownerPhone : undefined} />
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
@@ -191,31 +247,47 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
         )}
       </fieldset>
 
-      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-        <legend className="text-ink-soft mb-3 text-sm">
-          {kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"} (doar adresa e obligatorie; ce lași gol rămâne gol în document, iar datele nu se mai pot modifica după creare)
-        </legend>
-        {template.dealKeys.map((k) => (
-          <label key={k} className={`text-ink-soft text-sm ${WIDE.has(k) ? "sm:col-span-2" : ""}`}>
-            {dealLabel(k)}
-            {k === "observatii" ? (
-              <textarea className={INPUT} rows={3} value={deal[k] ?? ""} onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))} />
-            ) : (
-              <input
-                className={INPUT}
-                list={k === "sursaPlata" ? "sursa-plata" : undefined}
-                value={deal[k] ?? ""}
-                onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))}
-              />
-            )}
+      {kind === "contract_proprietar" ? (
+        <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+          <legend className="text-ink-soft mb-3 text-sm">Contractul (PDF, cel mult 5 MB; nu se mai poate schimba după creare)</legend>
+          <label className="text-ink-soft text-sm sm:col-span-2">
+            Fișierul contractului
+            <input type="file" accept="application/pdf" className="mt-2 block text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
-        ))}
-        <datalist id="sursa-plata">
-          {SURSA_PLATA.map((s) => (
-            <option key={s} value={s} />
+          {(["nume", "telefon"] as const).map((k) => (
+            <label key={k} className="text-ink-soft text-sm">
+              {OWNER_LABEL[k]} (opțional)
+              <input className={INPUT} type={k === "telefon" ? "tel" : "text"} value={owner[k]} onChange={(e) => setOwner((o) => ({ ...o, [k]: e.target.value }))} />
+            </label>
           ))}
-        </datalist>
-      </fieldset>
+        </fieldset>
+      ) : (
+        <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+          <legend className="text-ink-soft mb-3 text-sm">
+            {kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"} (doar adresa e obligatorie; ce lași gol rămâne gol în document, iar datele nu se mai pot modifica după creare)
+          </legend>
+          {template.dealKeys.map((k) => (
+            <label key={k} className={`text-ink-soft text-sm ${WIDE.has(k) ? "sm:col-span-2" : ""}`}>
+              {dealLabel(k)}
+              {k === "observatii" ? (
+                <textarea className={INPUT} rows={3} value={deal[k] ?? ""} onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))} />
+              ) : (
+                <input
+                  className={INPUT}
+                  list={k === "sursaPlata" ? "sursa-plata" : undefined}
+                  value={deal[k] ?? ""}
+                  onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))}
+                />
+              )}
+            </label>
+          ))}
+          <datalist id="sursa-plata">
+            {SURSA_PLATA.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        </fieldset>
+      )}
 
       {error && (
         <p className="text-bronze" role="alert">

@@ -62,6 +62,12 @@ describe("buildExportFiles", () => {
     const files = buildExportFiles([{ detail: detail({ status: "partial" }), pdf: null, signatures: {} }], [], new Date());
     expect(Object.keys(files)).toEqual(["data.json"]);
   });
+  it("export includes the contract original", () => {
+    const d = detail({ kind: "contract_proprietar", status: "trimis", fileUploaded: true, signers: [] });
+    const original = new Uint8Array([7, 8]);
+    const files = buildExportFiles([{ detail: d, pdf: null, signatures: {}, original }], [], new Date());
+    expect(files[`pdf/${fileBase(d)}-original.pdf`]).toBe(original);
+  });
   it("lists skipped documents with the error in data.json", () => {
     const files = buildExportFiles([], [], new Date(), [{ id: "abc", error: "Fișierul nu există." }]);
     const json = JSON.parse(new TextDecoder().decode(files["data.json"]));

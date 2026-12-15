@@ -5,10 +5,10 @@ import { ApiError, getDocument, listDocuments, listRequests } from "../../lib/ap
 import { useAdmin } from "./AdminShell";
 import { buildExportFiles, exportZipName, type ExportItem, type SkippedDoc } from "./export";
 import { saveBytes } from "../../lib/pdf/input";
-import { loadSignatures, makePdf } from "./files";
+import { loadOriginal, loadSignatures, makePdf, pdfErrorMessage } from "./files";
 import { BUTTON_LINE } from "./ui";
 
-/** Fetches everything, renders the PDFs and downloads one ZIP (`data.json`, `pdf/`, `semnaturi/`). Built in the browser. */
+/** Fetches everything, renders the PDFs and downloads one ZIP (`data.json`, `pdf/` with the uploaded contracts, `semnaturi/`). Built in the browser. */
 export function ExportButton() {
   const { fail } = useAdmin();
   const [progress, setProgress] = useState<string | null>(null);
@@ -28,11 +28,12 @@ export function ExportButton() {
         try {
           const detail = await getDocument(summary.id);
           const signatures = await loadSignatures(detail);
-          const pdf = detail.status === "semnat" ? await makePdf(detail, signatures) : null;
-          items.push({ detail, pdf, signatures });
+          const original = await loadOriginal(detail);
+          const pdf = detail.status === "semnat" ? await makePdf(detail, signatures, original) : null;
+          items.push({ detail, pdf, signatures, original });
         } catch (e) {
           if (e instanceof ApiError && e.status === 401) throw e; // session over: stop, do not skip everything
-          skipped.push({ id: summary.id, error: e instanceof Error ? e.message : String(e) });
+          skipped.push({ id: summary.id, error: pdfErrorMessage(e) });
         }
       }
       setProgress("Se arhivează…");
