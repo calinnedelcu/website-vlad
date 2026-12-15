@@ -156,7 +156,7 @@ describe("POST /sign/:token", () => {
 
     const view = (await (await call(`/sign/${tokens.proprietar}`)).json()) as { otherSigned: boolean };
     expect(view.otherSigned).toBe(true);
-    expect((await call(`/sign/${tokens.proprietar}/document`)).status).toBe(409);
+    expect((await call(`/sign/${tokens.proprietar}/document`)).status).toBe(200);
 
     const r2 = await sign(tokens.proprietar, "proprietar", owner);
     expect(r2.status).toBe(201);
@@ -168,6 +168,36 @@ describe("POST /sign/:token", () => {
     );
     expect(d.events.filter((e) => e.type === "signed")).toHaveLength(2);
     expect((await env.FILES.list({ prefix: `signatures/${id}/` })).objects).toHaveLength(2);
+  });
+
+  it("serves a partly signed /document without the other party's data", async () => {
+    const { tokens } = await createSale();
+    const owner = person("Maria Ionescu");
+    await sign(tokens.proprietar, "proprietar", owner);
+
+    type Partial = {
+      status: string;
+      role: string;
+      documentSha256: string | null;
+      signers: { role: string; state: string; fields: Record<string, string>; signedAt: string | null; ip: string | null; telefon?: string }[];
+      signatures: Record<string, string>;
+    };
+    const byClient = (await (await call(`/sign/${tokens.client}/document`)).json()) as Partial;
+    expect(byClient.status).toBe("partial");
+    expect(byClient.role).toBe("client");
+    expect(byClient.documentSha256).toBeNull();
+    const o = byClient.signers.find((s) => s.role === "proprietar")!;
+    expect(o).toMatchObject({ state: "signed", fields: { nume: "Maria Ionescu" }, ip: null });
+    expect(o.signedAt).toBeTruthy();
+    expect(o.telefon).toBeUndefined();
+    expect(JSON.stringify(byClient)).not.toContain(owner.cnp);
+    expect(JSON.stringify(byClient)).not.toContain("192.0.2.77");
+    expect(byClient.signers.find((s) => s.role === "client")).toMatchObject({ state: "unused", fields: {}, signedAt: null, ip: null });
+    expect(Object.keys(byClient.signatures)).toEqual(["proprietar"]);
+
+    // The signer who signed gets their own data back in full.
+    const byOwner = (await (await call(`/sign/${tokens.proprietar}/document`)).json()) as Partial;
+    expect(byOwner.signers.find((s) => s.role === "proprietar")).toMatchObject({ fields: owner, ip: "192.0.2.77", telefon: owner.telefon });
   });
 
   it("serves /document once complete, to either signer", async () => {

@@ -1,9 +1,11 @@
 import type {
   DocDetail,
+  DocStatus,
   DocSummary,
   RequestKind,
   RequestRow,
   RequestStatus,
+  SignerState,
 } from "./documente/api-types";
 import type { DocKind, SignerRole } from "./documente";
 
@@ -170,13 +172,24 @@ export interface SignBody {
   points: number;
   textSha256: string;
 }
+/** The document at any stage; until everyone signed, other parties appear only by name and signing time. */
 export interface SignedDocument {
   documentId: string;
   kind: DocKind;
   templateVersion: string;
+  status: DocStatus;
+  /** The caller's own role. */
+  role: SignerRole;
   deal: Record<string, string>;
-  signers: { role: SignerRole; fields: Record<string, string>; signedAt: string; ip: string | null; telefon: string }[];
-  documentSha256: string;
+  signers: {
+    role: SignerRole;
+    state: SignerState;
+    fields: Record<string, string>;
+    signedAt: string | null;
+    ip: string | null;
+    telefon?: string;
+  }[];
+  documentSha256: string | null;
   /** base64 PNG per role */
   signatures: Partial<Record<SignerRole, string>>;
 }

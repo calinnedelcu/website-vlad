@@ -43,6 +43,7 @@ export async function renderPdf(
   d: DocData,
   evidence: Evidence,
   signatures: Partial<Record<SignerRole, Uint8Array>>,
+  withheld: SignerRole[] = [],
 ): Promise<Uint8Array> {
   const [regularBytes, boldBytes] = await Promise.all([loadFont("NotoSerif-Regular.ttf"), loadFont("NotoSerif-Bold.ttf")]);
   const pdf = await PDFDocument.create();
@@ -57,6 +58,7 @@ export async function renderPdf(
     evidence,
     (text, size, isBold) => (isBold ? bold : regular).widthOfTextAtSize(text, size),
     PAGE_WIDTH,
+    withheld,
   );
 
   const images: Partial<Record<SignerRole, Awaited<ReturnType<typeof pdf.embedPng>>>> = {};
@@ -76,7 +78,7 @@ export async function renderPdf(
         const h = img.height * scale;
         page.drawImage(img, { x: l.x, y: PAGE_HEIGHT - l.y - h, width: w, height: h });
       } else if (l.text) {
-        page.drawText(l.text, { x: l.x, y: PAGE_HEIGHT - l.y, size: l.size, font: l.bold ? bold : regular, color: rgb(0.1, 0.1, 0.1) });
+        page.drawText(l.text, { x: l.x, y: PAGE_HEIGHT - l.y, size: l.size, font: l.bold ? bold : regular, color: l.warn ? rgb(0.7, 0.1, 0.1) : rgb(0.1, 0.1, 0.1) });
       }
     }
   });
