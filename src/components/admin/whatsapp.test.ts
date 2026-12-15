@@ -20,8 +20,9 @@ describe("whatsappLink", () => {
 });
 
 describe("signerUrl / whatsappMessage", () => {
-  it("builds the signing link on the site domain", () => {
-    expect(signerUrl("abc-DEF_1")).toBe("https://vlad-nedelcu.ro/semneaza/?t=abc-DEF_1");
+  it("builds the signing link on the document's own page, so WhatsApp shows its name", () => {
+    expect(signerUrl("abc-DEF_1", "fisa_vizionare")).toBe("https://vlad-nedelcu.ro/semneaza/fisa-vizionare/?t=abc-DEF_1");
+    expect(signerUrl("x", "rezervare_inchiriere")).toBe("https://vlad-nedelcu.ro/semneaza/rezervare-inchiriere/?t=x");
   });
   it("greets and names the property and the link", () => {
     expect(whatsappMessage("Apartament Cișmigiu", "https://x/y")).toBe(

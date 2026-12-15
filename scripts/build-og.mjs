@@ -1,6 +1,7 @@
 /**
  * Construiește cardul care apare când cineva dă link-ul pe WhatsApp, Facebook
- * sau oriunde altundeva: `public/og.jpg`, 1200×630.
+ * sau oriunde altundeva: `public/og.jpg` și, pentru linkurile de semnare,
+ * `public/og-semneaza.jpg`, ambele 1200×630.
  *
  * Contează mai mult decât pare. Un agent imobiliar își trimite proprietățile
  * pe WhatsApp de zeci de ori pe zi — fără card, linkul apare ca un rând gri de
@@ -13,9 +14,10 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -50,7 +52,8 @@ const scrim = Buffer.from(`
   </svg>
 `);
 
-async function main() {
+/** One card: eyebrow, big headline, italic line, contact line, on the darkened backdrop. */
+async function card(file, { eyebrowText, headline, taglineText }) {
   const backdrop = await readFile(join(ROOT, BACKDROP));
 
   const base = await sharp(backdrop)
@@ -58,19 +61,15 @@ async function main() {
     .toBuffer();
 
   const eyebrow = await text(
-    `<span foreground="${BRONZE}" letter_spacing="4000">AGENT IMOBILIAR · BUCUREȘTI ȘI ILFOV</span>`,
-    "Helvetica Bold 20",
+    `<span foreground="${BRONZE}" letter_spacing="4000">${eyebrowText}</span>`,
+    "Helvetica,Arial Bold 20",
     900,
   );
-  const name = await text(`<span foreground="${PAPER}">Vlad Nedelcu</span>`, "Georgia 82", 1000);
-  const tagline = await text(
-    `<span foreground="${PAPER}">Apartamente în București. Hale pe Centură.</span>`,
-    "Georgia Italic 34",
-    950,
-  );
+  const name = await text(`<span foreground="${PAPER}">${headline}</span>`, "Georgia 82", 1000);
+  const tagline = await text(`<span foreground="${PAPER}">${taglineText}</span>`, "Georgia Italic 34", 950);
   const contact = await text(
     `<span foreground="#b9b5ad">+40 750 467 866 · Trîmbițașu Estate</span>`,
-    "Helvetica 24",
+    "Helvetica,Arial 24",
     900,
   );
 
@@ -85,8 +84,30 @@ async function main() {
     .jpeg({ quality: 86, mozjpeg: true })
     .toBuffer();
 
-  await writeFile(join(ROOT, "public/og.jpg"), out);
-  console.log(`public/og.jpg — ${WIDTH}×${HEIGHT}, ${(out.length / 1024).toFixed(0)} KB`);
+  await writeFile(join(ROOT, file), out);
+  console.log(`${file} — ${WIDTH}×${HEIGHT}, ${(out.length / 1024).toFixed(0)} KB`);
 }
 
-await main();
+await card("public/og.jpg", {
+  eyebrowText: "AGENT IMOBILIAR · BUCUREȘTI ȘI ILFOV",
+  headline: "Vlad Nedelcu",
+  taglineText: "Apartamente în București. Hale pe Centură.",
+});
+/** The card an old signing link without the document kind shows on WhatsApp (src/app/semneaza/page.tsx). */
+await card("public/og-semneaza.jpg", {
+  eyebrowText: "VLAD NEDELCU · TRÎMBIȚAȘU ESTATE",
+  headline: "Semnează online",
+  taglineText: "Citește documentul și semnează cu degetul.",
+});
+/** One card per document kind. Keep in step with SIGN_PAGES in src/lib/semnare-pagini.ts (a test checks every image exists). */
+for (const [slug, title] of [
+  ["fisa-vizionare", "Fișa de vizionare"],
+  ["rezervare-vanzare", "Rezervare de vânzare"],
+  ["rezervare-inchiriere", "Rezervare de închiriere"],
+]) {
+  await card(`public/og-semneaza-${slug}.jpg`, {
+    eyebrowText: "SEMNEAZĂ ONLINE · VLAD NEDELCU",
+    headline: title,
+    taglineText: "Citește documentul și semnează cu degetul.",
+  });
+}

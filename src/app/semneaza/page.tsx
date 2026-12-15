@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SignFlow } from "@/components/semnare/SignFlow";
+import { signCard } from "./card";
 
-export const metadata: Metadata = {
-  title: "Semnare document",
-  robots: { index: false, follow: false },
-};
+/** Old links without the document kind (`/semneaza/?t=`) land here and get the generic card. */
+export const metadata: Metadata = signCard(
+  "Semnează online",
+  "Completează datele tale, citește documentul și semnează cu degetul.",
+  "/og-semneaza.jpg",
+  "/semneaza/",
+);
 
 /** Pagina de semnare: tokenul vine în `?t=`, deci se citește în browser (Suspense cerut de exportul static). */
 export default function SemneazaPage() {
