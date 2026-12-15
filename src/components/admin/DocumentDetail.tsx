@@ -15,6 +15,7 @@ import { saveBytes } from "../../lib/pdf/input";
 import { loadOriginal, loadSignatures, makePdf, pdfErrorMessage } from "./files";
 import { LinkCard } from "./LinkCard";
 import { dealLabel, ignoreMissing, KIND_LABEL, ROLE_LABEL } from "./state";
+import { PdfPicker } from "./PdfPicker";
 import { BUTTON, BUTTON_DANGER, BUTTON_LINE, fmtDateTime } from "./ui";
 import { useLoad } from "./useLoad";
 
@@ -111,19 +112,7 @@ export function DocumentDetail() {
 
       {d.kind === "contract_proprietar" && !d.fileUploaded && d.status !== "anulat" && (
         <section className="border-bronze space-y-2 border p-4">
-          <label className="text-ink block text-sm">
-            Încarcă fișierul contractului
-            <input
-              type="file"
-              accept="application/pdf"
-              className="mt-2 block text-sm"
-              disabled={uploadBusy}
-              onChange={(e) => {
-                void upload(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
+          <PdfPicker label="Încarcă fișierul contractului" disabled={uploadBusy} onPick={(f) => void upload(f)} />
           {uploadBusy && <p role="status" className="text-muted text-sm">Se încarcă fișierul…</p>}
           {uploadError && (
             <p className="text-bronze text-sm" role="alert">
