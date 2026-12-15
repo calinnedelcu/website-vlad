@@ -75,22 +75,25 @@ with pdf-lib). In addition:
 ### Data
 
 - `documents.kind` gains `contract_proprietar`.
-- `documents` gains `file_key TEXT` (R2 key of the uploaded PDF), `file_sha256
-  TEXT` (hex SHA-256 of the PDF bytes) and `file_size INTEGER`. NULL for the
-  other kinds.
+- `documents` gains `file_key TEXT` (R2 key of the uploaded PDF), NULL until
+  the upload succeeds and for the other kinds. The file's SHA-256 and size
+  live in `deal_fields` as `fileSha256` and `fileSize` (set at creation), so
+  the existing template text and hashing carry them with no extra columns
+  (plan-time decision).
 - `signers.role` gains `agentie`. A contract has one `proprietar` and one
   `agentie` signer. The `agentie` signer has no usable link: its `token_hash`
   is the hash of a random token that is never shown (the column is NOT NULL
   UNIQUE), so `/sign/<token>` can never reach it.
 - `events.type` gains `file_uploaded`.
-- `deal_fields` for this kind: `{}` (the contract carries its own terms).
+- `deal_fields` for this kind: `{ fileSha256, fileSize }` only (the contract
+  carries its own terms).
 
 ### Template (text that is hashed)
 
 A new template `contract_proprietar@1` in `src/lib/documente/templates/`, like
 the others, so the existing hash, render and evidence code keeps working. Its
 blocks are short: a title, the property, the sentence "Contractul semnat este
-fișierul PDF atașat, cu amprenta SHA-256 {doc.fileSha256}, de {doc.fileSize}
+fișierul PDF atașat, cu amprenta SHA-256 {deal.fileSha256}, de {deal.fileSize}
 octeți.", and a signer block per role with the owner fields (the same owner
 fields as the sale reservation) and, for the agency, the fixed agency
 identity plus "reprezentată de {signer.nume}". Because the file hash is inside
