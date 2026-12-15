@@ -71,6 +71,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
     const keys = new Set(getTemplate(k).dealKeys);
     const kept = Object.fromEntries(Object.entries(deal).filter(([key]) => keys.has(key) && key !== "pret" && key !== "chirie"));
     setKind(k);
+    setFile(null); // the file input unmounts with the contract fieldset: never submit a file it no longer shows
     setProp(keep);
     setDeal({ ...kept, ...prefillDeal(k, keep) });
   };

@@ -21,6 +21,12 @@ describe("checkContractFile", () => {
     const bytes = await doc.save();
     expect(await checkContractFile(bytes)).toEqual({ ok: true, sha256: await hex(bytes), size: bytes.length });
   });
+  it("refuses an encrypted PDF", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    doc.context.trailerInfo.Encrypt = doc.context.register(doc.context.obj({ Filter: "Standard", V: 1, R: 2, P: -4 }));
+    expect(await checkContractFile(await doc.save())).toEqual({ ok: false, message: "PDF-ul nu poate fi citit (este protejat cu parolă sau deteriorat)." });
+  });
   it("refuses a PDF that cannot be read", async () => {
     const broken = new TextEncoder().encode("%PDF-1.7\nthis is not a pdf body");
     expect(await checkContractFile(broken)).toEqual({ ok: false, message: "PDF-ul nu poate fi citit (este protejat cu parolă sau deteriorat)." });
