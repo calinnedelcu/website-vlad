@@ -6,6 +6,8 @@ import {
   ApiError,
   apiAvailable,
   base64ToBytes,
+  contractFileUrl,
+  getContractFile,
   getSign,
   getSignedDocument,
   postSign,
@@ -13,7 +15,7 @@ import {
 } from "../../lib/api";
 import { canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
 import { signerFieldsSchema } from "../../lib/documente/schema";
-import { saveBytes, TemplateVersionError, toPdfInput, VERSION_MESSAGE } from "../../lib/pdf/input";
+import { FileMismatchError, saveBytes, TemplateVersionError, toPdfInput, verifyOriginal, VERSION_MESSAGE } from "../../lib/pdf/input";
 import { DocumentView } from "./DocumentView";
 import { SignatureCanvas, type SignatureValue } from "./SignatureCanvas";
 import { signatureOk } from "./signature";
@@ -62,6 +64,9 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
     </div>
   );
 }
+
+const formatSize = (bytes: number): string =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -151,10 +156,15 @@ function Download({ token, complete }: { token: string; complete: boolean }) {
       const { renderPdf } = await import("../../lib/pdf/render");
       const signatures = Object.fromEntries(Object.entries(doc.signatures).map(([r, b64]) => [r, base64ToBytes(b64)]));
       const { data, evidence, withheld } = toPdfInput(doc);
-      const pdf = await renderPdf(data, evidence, signatures, withheld);
+      let original: Uint8Array | undefined;
+      if (doc.kind === "contract_proprietar") {
+        original = await getContractFile(token);
+        await verifyOriginal(original, doc.deal.fileSha256);
+      }
+      const pdf = await renderPdf(data, evidence, signatures, withheld, original);
       saveBytes(doc.status === "semnat" ? "document-semnat.pdf" : "document-in-curs-de-semnare.pdf", pdf, "application/pdf");
     } catch (e) {
-      setError(e instanceof ApiError ? describeError(e).message : e instanceof TemplateVersionError ? e.message : "Nu am putut crea PDF-ul. Încearcă din nou.");
+      setError(e instanceof ApiError ? describeError(e).message : e instanceof TemplateVersionError || e instanceof FileMismatchError ? e.message : "Nu am putut crea PDF-ul. Încearcă din nou.");
     } finally {
       setBusy(false);
     }
@@ -176,6 +186,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
     Object.fromEntries(template.signerKeys.map((k) => [k, info.fields[k] ?? ""])),
   );
   const [consent, setConsent] = useState(false);
+  const [readContract, setReadContract] = useState(false);
   const [sig, setSig] = useState<SignatureValue>({ png: null, points: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -195,8 +206,15 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
   const errors = parsed.success ? {} : fieldErrors(parsed.error.issues);
   const sigProblem = signatureProblem(sig.points, sig.png);
   const firstBad = template.signerKeys.find((k) => errors[k]);
-  const hint = submitHint({ invalidField: firstBad ? LABEL[firstBad] : null, consent, points: sig.points, png: sig.png });
-  const ready = parsed.success && consent && signatureOk(sig.points, sig.png) && !busy;
+  const isContract = info.kind === "contract_proprietar";
+  const hint = submitHint({
+    invalidField: firstBad ? LABEL[firstBad] : null,
+    consent,
+    points: sig.points,
+    png: sig.png,
+    readContract: isContract ? readContract : undefined,
+  });
+  const ready = parsed.success && consent && (!isContract || readContract) && signatureOk(sig.points, sig.png) && !busy;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,6 +258,14 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       ? "Am luat la cunoștință și sunt de acord cu prelucrarea datelor mele cu caracter personal, conform textului de mai sus (GDPR)."
       : "Am citit și sunt de acord cu termenii.";
 
+  if (isContract && !info.fileReady) {
+    return (
+      <Panel title="Documentul nu este încă pregătit">
+        <p>Contractul nu a fost încă încărcat. Încearcă mai târziu.</p>
+      </Panel>
+    );
+  }
+
   return (
     <form onSubmit={submit} noValidate className="space-y-8">
       <div>
@@ -250,6 +276,19 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
           <Download token={token} complete={false} />
         </div>
       </div>
+
+      {isContract && (
+        <div className="border-line space-y-3 border p-4">
+          <a href={contractFileUrl(token)} target="_blank" rel="noopener" className="text-ink underline underline-offset-4">
+            Deschide contractul (PDF)
+          </a>
+          <p className="text-muted text-sm">{formatSize(Number(info.deal.fileSize))}</p>
+          <label className="text-ink flex items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1 size-5 shrink-0" checked={readContract} disabled={busy} onChange={(e) => setReadContract(e.target.checked)} />
+            Am citit contractul
+          </label>
+        </div>
+      )}
 
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
         {template.signerKeys.map((k) => {

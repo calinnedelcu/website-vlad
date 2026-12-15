@@ -42,6 +42,12 @@ describe("describeError", () => {
     expect(d.terminal).toBe("invalid");
   });
 
+  it("fisier_lipsa is shown and retryable", () => {
+    const d = describeError(err(409, "fisier_lipsa"));
+    expect(d.message).toBe("Contractul nu a fost încă încărcat. Încearcă mai târziu.");
+    expect(d.terminal).toBeUndefined();
+  });
+
   it("passes the network message through", () => {
     expect(describeError(new ApiError(0, "retea", "Nu ne-am putut conecta.")).message).toBe("Nu ne-am putut conecta.");
   });
@@ -131,5 +137,12 @@ describe("signature feedback", () => {
     expect(submitHint({ ...base, consent: false })).toMatch(/acord/);
     expect(submitHint({ ...base, points: 0, png: null })).toMatch(/Semnează/);
     expect(submitHint(base)).toBeNull();
+  });
+
+  it("submitHint asks to confirm reading the contract first", () => {
+    const base = { invalidField: "Telefon", consent: false, points: 0, png: null };
+    expect(submitHint({ ...base, readContract: false })).toBe("Bifează „Am citit contractul”.");
+    expect(submitHint({ ...base, readContract: true })).toBe("Corectează câmpul: Telefon.");
+    expect(submitHint(base)).toBe("Corectează câmpul: Telefon.");
   });
 });
