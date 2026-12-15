@@ -57,8 +57,6 @@ INSERT INTO signers (id, document_id, role, token_hash, expires_at, fields, stat
 DROP TABLE hold_signers;
 CREATE INDEX idx_signers_document_id ON signers(document_id);
 
--- The AUTOINCREMENT counter goes with the dropped table; it is put back below so ids of deleted events are never reused.
-CREATE TABLE hold_events_seq AS SELECT seq FROM sqlite_sequence WHERE name = 'events';
 CREATE TABLE hold_events AS SELECT * FROM events ORDER BY id;
 DROP TABLE events;
 CREATE TABLE events (
@@ -73,12 +71,7 @@ CREATE TABLE events (
 INSERT INTO events (id, document_id, request_id, signer_id, type, at, meta)
   SELECT id, document_id, request_id, signer_id, type, at, meta
   FROM hold_events ORDER BY id;
-UPDATE sqlite_sequence SET seq = (SELECT seq FROM hold_events_seq)
-  WHERE name = 'events' AND EXISTS (SELECT 1 FROM hold_events_seq);
-INSERT INTO sqlite_sequence (name, seq)
-  SELECT 'events', seq FROM hold_events_seq WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'events');
 DROP TABLE hold_events;
-DROP TABLE hold_events_seq;
 CREATE INDEX idx_events_document_id ON events(document_id);
 CREATE INDEX idx_events_request_id ON events(request_id);
 CREATE INDEX idx_events_signer_id ON events(signer_id);

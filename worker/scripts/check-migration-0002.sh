@@ -66,15 +66,16 @@ INSERT INTO events (document_id, type, at, meta) VALUES ('doc-a-anul', 'cancelle
 INSERT INTO events (type, at, meta) VALUES ('deleted', '2026-12-08T10:00:00.000Z', '{"documentId":"gone"}');
 INSERT INTO events (request_id, type, at, meta) VALUES ('req-b', 'request_updated', '2026-12-09T10:00:00.000Z', '{"status":"respins"}');
 INSERT INTO events (type, at) VALUES ('deleted', '2026-12-10T10:00:00.000Z');
--- The newest event is deleted, so the AUTOINCREMENT counter is above max(id), as on a live database.
-DELETE FROM events WHERE id = (SELECT MAX(id) FROM events);
 EOF
 wr d1 execute vlad-semnare --local --file "$SCRATCH/seed.sql" > "$SCRATCH/seed.log" 2>&1 || { cat "$SCRATCH/seed.log"; exit 1; }
 
 echo "3. dump before"
 dump > "$SCRATCH/before.json"
 q "SELECT name, sql FROM sqlite_master WHERE type = 'index' ORDER BY name" > "$SCRATCH/indexes-before.json"
-q "SELECT seq FROM sqlite_sequence WHERE name = 'events'" > "$SCRATCH/seq-before.json"
+TABLES="SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name IN ('documents', 'signers', 'events') ORDER BY name"
+q "$TABLES" > "$SCRATCH/tables-before.json"
+q "SELECT 'requests' AS t, COUNT(*) AS n FROM requests UNION ALL SELECT 'documents', COUNT(*) FROM documents
+   UNION ALL SELECT 'signers', COUNT(*) FROM signers UNION ALL SELECT 'events', COUNT(*) FROM events" > "$SCRATCH/counts.json"
 
 echo "4. apply 0002"
 cp "$WORKER/migrations/0002_contract_proprietar.sql" "$SCRATCH/migrations/"
@@ -85,16 +86,30 @@ dump | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
   // Drop the new documents.file_key key (NULL for every old row) so the dump compares with the old one.
   process.stdout.write(s.replace(/,\n\s*"file_key": null(?=\n)/g, ""))})' > "$SCRATCH/after.json"
 q "SELECT name, sql FROM sqlite_master WHERE type = 'index' ORDER BY name" > "$SCRATCH/indexes-after.json"
-q "SELECT seq FROM sqlite_sequence WHERE name = 'events'" > "$SCRATCH/seq-after.json"
+q "$TABLES" > "$SCRATCH/tables-after.json"
+# 0001's table definitions with exactly the four intended changes applied; each change must match once.
+# Line endings are normalised on both sides: a Windows checkout stores 0001 with CRLF.
+node -e 'const fs=require("fs");const [src,dst,after]=process.argv.slice(1);
+  const lf=(f)=>fs.readFileSync(f,"utf8").replace(/\\r/g,"");let s=lf(src);fs.writeFileSync(after+".lf",lf(after));
+  for (const [a,b] of [["\x27rezervare_inchiriere\x27))","\x27rezervare_inchiriere\x27, \x27contract_proprietar\x27))"],
+    ["\x27proprietar\x27))","\x27proprietar\x27, \x27agentie\x27))"],
+    ["\x27request_updated\x27))","\x27request_updated\x27, \x27file_uploaded\x27))"],
+    ["cancelled_at TEXT\\n)","cancelled_at TEXT,\\n  file_key TEXT\\n)"]]) {
+    if (s.split(a).length !== 2) { console.error("expected change not found once: " + a); process.exit(1); }
+    s = s.replace(a, b);
+  }
+  fs.writeFileSync(dst, s);' "$SCRATCH/tables-before.json" "$SCRATCH/tables-expected.json" "$SCRATCH/tables-after.json"
 
 fail=0
 echo "-- rows (diff before after):"; diff "$SCRATCH/before.json" "$SCRATCH/after.json" || fail=1
 echo "-- indexes, names and definitions (diff before after):"; diff "$SCRATCH/indexes-before.json" "$SCRATCH/indexes-after.json" || fail=1
-echo "-- events sequence (diff before after):"; diff "$SCRATCH/seq-before.json" "$SCRATCH/seq-after.json" || fail=1
+echo "-- table definitions (diff expected after):"; diff "$SCRATCH/tables-expected.json" "$SCRATCH/tables-after.json.lf" || fail=1
+seq="$(q "SELECT (SELECT seq FROM sqlite_sequence WHERE name = 'events') = (SELECT MAX(id) FROM events) AS ok")"
+echo "-- events sequence equals max(id): $(echo "$seq" | tr -d ' \n')"; echo "$seq" | grep -q '"ok": 1' || fail=1
 fk="$(q "PRAGMA foreign_key_check")"
 echo "-- foreign_key_check: $fk"; [ "$fk" = "[]" ] || fail=1
 echo "-- documents.file_key present:"; q "SELECT name FROM pragma_table_info('documents') WHERE name = 'file_key'"
 q "INSERT INTO events (type, at) VALUES ('file_uploaded', '2026-12-15T00:00:00.000Z') RETURNING id, type" || fail=1
-echo "-- rows: $(grep -c '"id"' "$SCRATCH/before.json") id fields compared"
+echo "-- rows compared per table:"; node -e 'for (const r of JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))) console.log(`   ${r.t}: ${r.n}`)' "$SCRATCH/counts.json"
 
 [ "$fail" = 0 ] && echo "OK: every row and link survived" || { echo "FAILED"; exit 1; }
