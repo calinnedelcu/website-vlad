@@ -49,7 +49,8 @@ export default function ConfidentialitatePage() {
           <p>
             <strong>Documentele semnate</strong>: la rezervarea de vânzare și la cea de închiriere: numele, CNP-ul,
             seria și numărul actului de identitate, cetățenia, domiciliul, telefonul și emailul; la fișa de vizionare:
-            numele, data nașterii, telefonul, emailul și sursa de la care ai aflat de proprietate. La toate, semnătura
+            numele, CNP-ul, seria și numărul actului de identitate, telefonul, emailul și sursa de la care ai aflat de
+            proprietate. La toate, semnătura
             desenată de tine, data și ora semnării și adresa IP.
           </p>
         </Section>
@@ -79,7 +80,8 @@ export default function ConfidentialitatePage() {
             </li>
           </ul>
           <p>
-            La rezervări, CNP-ul și actul de identitate sunt obligatorii: fără ele nu putem încheia rezervarea. Formularul
+            La rezervări și la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii: fără ele nu putem încheia
+            documentul. Formularul
             de cerere este protejat împotriva spamului cu Cloudflare Turnstile.
           </p>
         </Section>

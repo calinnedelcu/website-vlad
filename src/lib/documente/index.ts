@@ -1,6 +1,7 @@
 import { fisaVizionare } from "./templates/fisa-vizionare";
 import { rezervareInchiriere } from "./templates/rezervare-inchiriere";
 import { rezervareVanzare } from "./templates/rezervare-vanzare";
+import { fisaVizionareV1 } from "./templates/vechi/fisa-vizionare-v1";
 import { rezervareVanzareV2 } from "./templates/vechi/rezervare-vanzare-v2";
 import type { DocKind, Template } from "./types";
 
@@ -15,7 +16,7 @@ export function getTemplate(kind: DocKind): Template {
 }
 
 /** Earlier versions kept so documents signed on them still render. Add one here before changing a template's text. */
-const older: Template[] = [rezervareVanzareV2];
+const older: Template[] = [rezervareVanzareV2, fisaVizionareV1];
 
 /** The template a document was made with, current or older; undefined when that version is not kept. */
 export function templateByVersion(version: string): Template | undefined {
