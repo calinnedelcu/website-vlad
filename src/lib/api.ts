@@ -40,10 +40,12 @@ export const clearAdminToken = (): void => storage()?.removeItem(TOKEN_KEY);
 interface Opts {
   method?: string;
   body?: unknown;
+  /** Sent as is, with this Content-Type (instead of JSON). */
+  raw?: { bytes: Uint8Array; contentType: string };
   admin?: boolean;
 }
 
-async function send(path: string, { method = "GET", body, admin }: Opts): Promise<Response> {
+async function send(path: string, { method = "GET", body, raw, admin }: Opts): Promise<Response> {
   if (apiUrl === null) throw new ApiError(0, "indisponibil", "Serviciul nu este disponibil.");
   const headers: Record<string, string> = {};
   if (admin) {
@@ -52,9 +54,14 @@ async function send(path: string, { method = "GET", body, admin }: Opts): Promis
     headers.Authorization = `Bearer ${token}`;
   }
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (raw) headers["Content-Type"] = raw.contentType;
   let res: Response;
   try {
-    res = await fetch(`${apiUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`${apiUrl}${path}`, {
+      method,
+      headers,
+      body: raw ? (raw.bytes as BodyInit) : body === undefined ? undefined : JSON.stringify(body),
+    });
   } catch {
     throw new ApiError(0, "retea", "Nu ne-am putut conecta. Verifică conexiunea și încearcă din nou.");
   }
@@ -146,6 +153,14 @@ export const cancelDocument = (id: string) =>
 export const deleteDocument = (id: string) => call<void>(`/admin/documents/${enc(id)}`, { method: "DELETE", admin: true });
 export const regenerateLink = (id: string, role: SignerRole) =>
   call<SignerLink>(`/admin/documents/${enc(id)}/signers/${enc(role)}/regenerate`, { method: "POST", admin: true });
+
+/** Uploads the owner contract PDF; the Worker checks it against the hash stored with the document. */
+export const uploadContractFile = (id: string, bytes: Uint8Array) =>
+  send(`/admin/documents/${enc(id)}/file`, {
+    method: "PUT",
+    raw: { bytes, contentType: "application/pdf" },
+    admin: true,
+  }).then(() => undefined);
 
 /** A stored signature PNG (`DocSigner.signatureKey`). */
 export async function getSignatureFile(key: string): Promise<Uint8Array> {

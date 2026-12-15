@@ -5,7 +5,7 @@ import type {
   DocSigner,
   DocSummary,
 } from "../../../src/lib/documente/api-types";
-import { dealFieldsSchema, signerFieldsSchema } from "../../../src/lib/documente/schema";
+import { dealFieldsSchema, MAX_CONTRACT_BYTES, signerFieldsSchema } from "../../../src/lib/documente/schema";
 import { getTemplate, normalizeText, type DocKind, type SignerRole } from "../../../src/lib/documente";
 import { hashToken, newToken } from "../crypto";
 import { HttpError, json, readJson } from "../http";
@@ -306,4 +306,49 @@ export async function deleteDocument(env: Env, id: string): Promise<Response> {
     ),
   ]);
   return new Response(null, { status: 204 });
+}
+
+/**
+ * Streams the owner contract into R2, which verifies the SHA-256 from the deal fields while storing.
+ * The Worker never reads the bytes. A rejected put leaves any earlier object untouched, so a retry
+ * with the same file succeeds and a failed retry with other bytes cannot damage the stored one.
+ */
+export async function uploadContractFile(req: Request, env: Env, id: string): Promise<Response> {
+  const doc = await env.DB.prepare("SELECT kind, status, deal_fields FROM documents WHERE id = ?1")
+    .bind(id)
+    .first<{ kind: string; status: string; deal_fields: string }>();
+  if (!doc) throw notFound();
+  if (doc.kind !== "contract_proprietar") throw invalid("Documentul nu acceptă un fișier.");
+  if (doc.status === "anulat") throw new HttpError(409, "document_anulat", "Documentul este anulat.");
+  const signed = await env.DB.prepare("SELECT 1 AS ok FROM signers WHERE document_id = ?1 AND state = 'signed' LIMIT 1")
+    .bind(id)
+    .first();
+  if (signed) throw new HttpError(409, "fisier_blocat", "Contractul nu mai poate fi schimbat după prima semnătură.");
+
+  const header = req.headers.get("Content-Length");
+  if (header === null || !/^\d+$/.test(header)) throw new HttpError(411, "invalid", "Lungimea fișierului lipsește.");
+  const size = Number(header);
+  if (size > MAX_CONTRACT_BYTES) throw new HttpError(413, "fisier_mare", "Fișierul depășește 5 MB.");
+  const deal = JSON.parse(doc.deal_fields) as { fileSha256: string; fileSize: string };
+  if (size !== Number(deal.fileSize)) throw invalid("Dimensiunea fișierului nu corespunde.");
+
+  const key = `contracts/${id}/original.pdf`;
+  try {
+    await env.FILES.put(key, req.body, { sha256: deal.fileSha256, httpMetadata: { contentType: "application/pdf" } });
+  } catch (e) {
+    // R2 reports a checksum mismatch as error 10037; anything else is a real failure.
+    if (e instanceof Error && /checksum|10037/i.test(e.message)) {
+      throw new HttpError(400, "fisier_corupt", "Fișierul primit nu corespunde amprentei. Încearcă din nou.");
+    }
+    throw e;
+  }
+  await env.DB.batch([
+    env.DB.prepare("UPDATE documents SET file_key = ?2 WHERE id = ?1").bind(id, key),
+    env.DB.prepare("INSERT INTO events (document_id, type, at, meta) VALUES (?1, 'file_uploaded', ?2, ?3)").bind(
+      id,
+      new Date().toISOString(),
+      JSON.stringify({ size }),
+    ),
+  ]);
+  return json({ ok: true });
 }
