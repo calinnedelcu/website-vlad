@@ -202,6 +202,11 @@ from the document page.
 - Vlad signs from the admin.
 - Download available on the signing page at every stage, for every
   document type.
+- Uploaded contracts may contain the owner's CNP and ID series (Vlad's own
+  wording). This is an exception to the base design's "no CNP stored"
+  anti-goal: the PDF is stored in R2, served to the document's signers and
+  included in the export. The privacy page and retention text must say so;
+  the agency approves that wording before contracts are used for real.
 
 ## My calls (correct any)
 
