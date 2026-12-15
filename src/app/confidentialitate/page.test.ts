@@ -16,4 +16,16 @@ describe("privacy page", () => {
     expect(text).toContain("la rezervarea de vânzare și la cea de închiriere: numele, CNP-ul, seria și numărul actului de identitate");
     expect(text).toContain("la fișa de vizionare: numele, data nașterii");
   });
+
+  it("states the legal basis and a real retention period for each kind of data", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
+    const page = (await import("./page")).default;
+    const text = renderToStaticMarkup(createElement(page)).replace(/<[^>]+>/g, "");
+    expect(text).not.toContain("[se stabilește");
+    expect(text).toContain("Legea nr. 129/2019");
+    expect(text).toContain("5 ani de la data tranzacției");
+    expect(text).toContain("3 ani de la vizionare");
+    expect(text).toContain("6 luni de la trimitere");
+    expect(text).toContain("chiria lunară este de cel puțin 10.000 de euro");
+  });
 });
