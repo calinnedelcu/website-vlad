@@ -53,6 +53,11 @@ export default function ConfidentialitatePage() {
             proprietate. La toate, semnătura
             desenată de tine, data și ora semnării și adresa IP.
           </p>
+          <p>
+            <strong>Contractul cu proprietarul</strong>: datele proprietarului din blocul semnatarului sunt aceleași ca la
+            rezervarea de vânzare, plus fișierul contractului încărcat de agenție. Fișierul poate conține CNP-ul și datele
+            actului de identitate, scrise de agenție. Îl văd doar părțile contractului și agenția.
+          </p>
         </Section>
 
         <Section title="De ce le folosim și pe ce temei">
@@ -69,6 +74,10 @@ export default function ConfidentialitatePage() {
               <strong>rezervarea de vânzare</strong>: încheierea contractului (lit. b) și obligația legală a agenției de a-și
               cunoaște clienții, vânzători și cumpărători deopotrivă, din Legea nr. 129/2019 privind prevenirea spălării
               banilor (lit. c);
+            </li>
+            <li>
+              <strong>contractul cu proprietarul</strong>: încheierea contractului (lit. b) și obligația legală din Legea
+              nr. 129/2019 (lit. c), pentru că proprietarul este vânzătorul;
             </li>
             <li>
               <strong>rezervarea de închiriere</strong>: încheierea contractului (lit. b); când chiria lunară este de cel
@@ -100,6 +109,10 @@ export default function ConfidentialitatePage() {
               <strong>Rezervările semnate</strong>: 5 ani de la data tranzacției sau de la încetarea relației cu agenția,
               cum cere art. 21 din Legea nr. 129/2019. Autoritățile pot cere prelungirea cu cel mult încă 5 ani. Apoi
               datele se șterg, dacă altă lege nu obligă la păstrarea lor.
+            </li>
+            <li>
+              <strong>Contractele cu proprietarii</strong>: 5 ani de la încetarea contractului cu agenția, cu aceeași regulă
+              din art. 21 din Legea nr. 129/2019 ca la rezervări.
             </li>
             <li>
               <strong>Fișele de vizionare</strong>: 3 ani de la vizionare, cât durează în general dreptul de a face o

@@ -138,3 +138,12 @@ De lămurit cu Vlad și agenția:
 
 - **Oprește funcțiile din site**: șterge variabilele `NEXT_PUBLIC_API_URL` și `NEXT_PUBLIC_TURNSTILE_SITE_KEY` din GitHub (Variables), apoi rulează din nou „Deploy pe GitHub Pages". Fără `NEXT_PUBLIC_API_URL`, site-ul arată ca înainte: fără buton de cerere, `/admin/` zice „indisponibil". Linkurile de semnare deja trimise nu mai merg din site, dar datele rămân în D1.
 - **Rollback Worker**: `npx wrangler rollback` (alegi versiunea din listă) sau `npx wrangler rollback <VERSION_ID> --message "motiv"`. Nu schimbă schema D1. După rollback, verifică că `npx wrangler secret list` arată cele trei nume.
+
+## 9. Lansarea contractului proprietar (după merge)
+
+Migrarea `0002_contract_proprietar.sql` schimbă schema pe baza live, deci în ordinea asta:
+
+1. **Backup**: `npx wrangler d1 export vlad-semnare --remote --output backup-<DATA>.sql`. Fișierul conține date personale: păstrează-l în afara repo-ului. Al doilea drum de restaurare e D1 Time Travel (secțiunea 7).
+2. **Migrare**: `npx wrangler d1 migrations apply vlad-semnare --remote` (cere confirmare, `y`).
+3. **Deploy**: `npm run deploy`.
+4. **Verificare**: `npx wrangler d1 execute vlad-semnare --remote --command "SELECT sql FROM sqlite_master WHERE name='documents'"` arată `contract_proprietar`; numărul de rânduri din fiecare tabel e cel din backup; PDF-ul documentului deja semnat se deschide și are același hash salvat.
