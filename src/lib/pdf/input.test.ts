@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canonicalText } from "../documente";
 import { TemplateVersionError, toPdfInput, type PdfSource } from "./input";
 
 const src: PdfSource = {
@@ -54,6 +55,11 @@ describe("toPdfInput", () => {
     const { withheld, evidence } = toPdfInput({ ...src, role: "client" });
     expect(withheld).toEqual([]);
     expect(evidence.inProgress).toBe(false);
+  });
+  it("renders a document signed on an older template version with that version's text", () => {
+    const { data } = toPdfInput({ ...src, templateVersion: "rezervare_vanzare@2" });
+    expect(data.template.version).toBe("rezervare_vanzare@2");
+    expect(canonicalText(data)).toContain("parte din surse proprii, parte din accesarea unui credit imobiliar");
   });
   it("refuses a document made with another template version", () => {
     expect(() => toPdfInput({ ...src, templateVersion: "rezervare_vanzare@0" })).toThrow(TemplateVersionError);

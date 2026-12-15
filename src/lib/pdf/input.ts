@@ -1,4 +1,4 @@
-import { getTemplate, type DocData, type DocKind, type SignerFields, type SignerRole } from "../documente";
+import { templateByVersion, type DocData, type DocKind, type SignerFields, type SignerRole } from "../documente";
 import type { DocStatus } from "../documente/api-types";
 import type { Evidence } from "./layout";
 
@@ -31,12 +31,13 @@ export class TemplateVersionError extends Error {
  * an unsigned one has an empty `signedAt`. A missing IP reads "necunoscut".
  */
 export function toPdfInput(d: PdfSource): { data: DocData; evidence: Evidence; withheld: SignerRole[] } {
-  if (d.templateVersion !== getTemplate(d.kind).version) throw new TemplateVersionError();
+  const template = templateByVersion(d.templateVersion);
+  if (!template || template.kind !== d.kind) throw new TemplateVersionError();
   const inProgress = d.status !== "semnat";
   const signed = d.signers.filter((s) => s.signedAt);
   return {
     data: {
-      template: getTemplate(d.kind),
+      template,
       deal: d.deal,
       signers: Object.fromEntries(signed.map((s) => [s.role, s.fields as unknown as SignerFields])),
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canonicalText, renderBlocks, sha256Hex } from "./canonical";
-import { getTemplate, templates } from "./index";
+import { getTemplate, templateByVersion, templates } from "./index";
 import { normalizeText } from "./text";
 import type { DocData, DocKind, SignerFields } from "./types";
 
@@ -60,6 +60,12 @@ describe("documente", () => {
   it.each(kinds)("template text has no cedilla letters (%s)", (kind) => {
     const text = getTemplate(kind).blocks.map((b) => b.text).join("\n");
     expect(text).not.toMatch(/[şţŞŢ]/);
+  });
+
+  it("kept older templates are clean Romanian text, not mis-decoded bytes", () => {
+    const text = templateByVersion("rezervare_vanzare@2")!.blocks.map((b) => b.text).join("\n");
+    expect(text).toContain("PĂRȚILE");
+    expect(text).not.toMatch(/[ÃÄÈÅ]/);
   });
 
   it("version prefix", () => {
