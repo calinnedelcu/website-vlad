@@ -1,4 +1,4 @@
-import { renderBlocks, type DocData, type SignerRole } from "../documente";
+import { renderBlocks, ROLE_UPPER, type DocData, type SignerRole } from "../documente";
 
 export interface Evidence {
   documentId: string;
@@ -42,7 +42,7 @@ const LEADING = 1.4;
 const SIG_W = 150;
 const SIG_H = 60;
 
-export const ROLE_LABEL: Record<SignerRole, string> = { client: "CLIENT", proprietar: "PROPRIETAR" };
+export const ROLE_LABEL = ROLE_UPPER;
 
 /** `29.03.2026, 11:30` in Europe/Bucharest. */
 export function formatBucharest(iso: string): string {

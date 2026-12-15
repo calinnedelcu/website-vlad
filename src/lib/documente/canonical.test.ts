@@ -99,3 +99,46 @@ describe("viewing sheet versions", () => {
     expect(JSON.stringify(v1)).not.toMatch(/[ÃÄÈÅ]/);
   });
 });
+
+describe("existing templates' text is unchanged", () => {
+  const PINS: Record<string, { empty: string; signed: string }> = {
+    "fisa_vizionare@1": { empty: "ee38193c2878b4837dde2dbdafd7671851d1cf95594ba87bf6511f98abc5d978", signed: "cb784183b90acba9884f0bc871eff39cead33af04e07e5c9cc596ef8415457eb" },
+    "rezervare_vanzare@3": { empty: "cd695f621d7daa8f406f3fb61534eb7cd7ec7e52c0f9923e47d2e75c77d3d771", signed: "6e2b87752287031e8a2caf00757463d6fe83c5ab58ba0894f3a7e9cbf9f53dda" },
+    "rezervare_inchiriere@2": { empty: "f20db6282cc9162976d609ed05c1e236a213495def1132a2ce22cd6f479da1da", signed: "a26917922023e107340728a5020d9d716a90ae2c63cc7e09208939a77aea5600" },
+    "rezervare_vanzare@2": { empty: "a46572aedeadcda89ee9d1bc720bcdc4d382ab80810182d5a2e018d523e03d47", signed: "1712392ed3bf99d315fafca1741ce41847f42094fa9c44de3037e2f968cffbda" },
+  };
+  function fixture(version: string, signed: boolean): DocData {
+    const template = templateByVersion(version)!;
+    const role = template.roles.includes("proprietar") ? "proprietar" : "client";
+    const signer = Object.fromEntries(template.signerKeys.map((k) => [k, `val-${k}`])) as unknown as SignerFields;
+    return {
+      template,
+      deal: Object.fromEntries(template.dealKeys.map((k) => [k, `deal-${k}`])),
+      signers: signed ? { [role]: signer } : {},
+    };
+  }
+  it.each(Object.keys(PINS))("%s", async (version) => {
+    expect(await sha256Hex(canonicalText(fixture(version, false)))).toBe(PINS[version].empty);
+    expect(await sha256Hex(canonicalText(fixture(version, true)))).toBe(PINS[version].signed);
+  });
+});
+
+describe("contract_proprietar", () => {
+  it("the contract text binds the file hash", () => {
+    const d: DocData = { template: getTemplate("contract_proprietar"), deal: { fileSha256: "b".repeat(64), fileSize: "1000" }, signers: {} };
+    expect(canonicalText(d)).toContain("b".repeat(64));
+    expect(canonicalText(d)).toContain("Se completează de AGENȚIE");
+    expect(canonicalText(d)).toContain("Se completează de PROPRIETAR");
+  });
+
+  it("a withheld agency says so in its own name", () => {
+    const d: DocData = { template: getTemplate("contract_proprietar"), deal: { fileSha256: "b".repeat(64), fileSize: "1000" }, signers: {} };
+    expect(renderBlocks(d, undefined, ["agentie"]).map((b) => b.text)).toContain("Date completate de AGENȚIE; apar în documentul final.");
+  });
+
+  it("the agency block names the company and the signer", () => {
+    const d = filled("contract_proprietar");
+    d.signers.agentie = { nume: "Vlad Nedelcu" } as SignerFields;
+    expect(canonicalText(d)).toContain("AGENȚIE: SC TRIMBITASU COMEDY ESTATE SRL (Trîmbițașu Estate), reprezentată de Vlad Nedelcu.");
+  });
+});

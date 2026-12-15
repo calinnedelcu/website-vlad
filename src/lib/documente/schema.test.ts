@@ -181,3 +181,20 @@ describe("requestInputSchema", () => {
     expect(requestInputSchema.parse({ ...request, nume: "Ştefan Popa" }).nume).toBe("Ștefan Popa");
   });
 });
+
+describe("contract_proprietar schemas", () => {
+  it("contract deal fields need a real hash and a size up to 5 MB", () => {
+    const s = dealFieldsSchema("contract_proprietar");
+    expect(s.safeParse({ fileSha256: "a".repeat(64), fileSize: "5242880" }).success).toBe(true);
+    expect(s.safeParse({ fileSha256: "a".repeat(64), fileSize: "5242881" }).success).toBe(false);
+    expect(s.safeParse({ fileSha256: "A".repeat(64), fileSize: "10" }).success).toBe(false);
+    expect(s.safeParse({ fileSize: "10" }).success).toBe(false);
+    expect(s.safeParse({ fileSha256: "a".repeat(64), fileSize: "0" }).success).toBe(false);
+  });
+
+  it("the agency signs with a name only", () => {
+    expect(signerFieldsSchema("contract_proprietar", "agentie").safeParse({ nume: "Vlad Nedelcu" }).success).toBe(true);
+    expect(signerFieldsSchema("contract_proprietar", "agentie").safeParse({ nume: "Vlad Nedelcu", telefon: "0712345678" }).success).toBe(false);
+    expect(signerFieldsSchema("contract_proprietar", "proprietar").safeParse({ nume: "Vlad Nedelcu" }).success).toBe(false);
+  });
+});

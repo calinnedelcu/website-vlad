@@ -1,5 +1,5 @@
 import { normalizeText } from "./text";
-import type { Block, DocData, SignerRole } from "./types";
+import { ROLE_UPPER, type Block, type DocData, type SignerRole } from "./types";
 
 /** Fills `{deal.x}` / `{signer.x}`; a missing value renders empty. */
 function fill(text: string, d: DocData, role?: SignerRole): string {
@@ -17,10 +17,10 @@ export function renderBlocks(d: DocData, viewer?: SignerRole, withheld: SignerRo
   return d.template.blocks.map((b) => {
     if (b.t !== "signer") return { t: b.t, text: fill(b.text, d) };
     if (withheld.includes(b.role)) {
-      return { t: b.t, text: `Date completate de ${b.role.toUpperCase()}; apar în documentul final.` };
+      return { t: b.t, text: `Date completate de ${ROLE_UPPER[b.role]}; apar în documentul final.` };
     }
     if (!d.signers[b.role] && b.role !== viewer) {
-      return { t: b.t, text: `Se completează de ${b.role.toUpperCase()}` };
+      return { t: b.t, text: `Se completează de ${ROLE_UPPER[b.role]}` };
     }
     return { t: b.t, text: fill(b.text, d, b.role) };
   });

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { getTemplate } from "./index";
+import { getTemplate, signerKeysFor } from "./index";
 import { normalizeText } from "./text";
-import type { DocKind } from "./types";
+import type { DocKind, SignerRole } from "./types";
 
 /** A Romanian mobile (071-079) or landline (02x, 03x), or a foreign number with its country code. Spaces, dots, dashes and "(0)" are allowed. */
 export function isValidPhone(input: string): boolean {
@@ -86,20 +86,31 @@ const signerShape = {
   sursa: short,
 };
 
-/** Exactly the template's `signerKeys` (all required except `sursa`); unknown keys rejected. */
-export function signerFieldsSchema(kind: DocKind) {
+/** Exactly the template's `signerKeys`, or the role's own keys when `role` is given (all required except `sursa`); unknown keys rejected. */
+export function signerFieldsSchema(kind: DocKind, role?: SignerRole) {
   const shape: Record<string, z.ZodType> = {};
-  for (const key of getTemplate(kind).signerKeys) {
+  const t = getTemplate(kind);
+  for (const key of role ? signerKeysFor(t, role) : t.signerKeys) {
     shape[key] = key === "sursa" ? signerShape.sursa.optional() : signerShape[key];
   }
   return z.object(shape).strict();
 }
 
-/** Exactly the template's `dealKeys`, each optional text up to 300 chars; unknown keys rejected. */
+export const MAX_CONTRACT_BYTES = 5 * 1024 * 1024;
+
+const contractDealShape = {
+  fileSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  fileSize: z
+    .string()
+    .regex(/^[1-9]\d{0,7}$/)
+    .refine((s) => Number(s) <= MAX_CONTRACT_BYTES),
+};
+
+/** Exactly the template's `dealKeys`, each optional text up to 300 chars; unknown keys rejected. The contract's two keys are required. */
 export function dealFieldsSchema(kind: DocKind) {
   const shape: Record<string, z.ZodType> = {};
   for (const key of getTemplate(kind).dealKeys) {
-    shape[key] = (key === "iban" ? iban : text(0, 300)).optional();
+    shape[key] = key in contractDealShape ? contractDealShape[key as keyof typeof contractDealShape] : (key === "iban" ? iban : text(0, 300)).optional();
   }
   return z.object(shape).strict();
 }

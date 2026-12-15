@@ -7,8 +7,9 @@ export const KIND_LABEL: Record<DocKind, string> = {
   fisa_vizionare: "Fișă de vizionare",
   rezervare_vanzare: "Rezervare vânzare",
   rezervare_inchiriere: "Rezervare închiriere",
+  contract_proprietar: "Contract proprietar",
 };
-export const ROLE_LABEL: Record<SignerRole, string> = { client: "Client", proprietar: "Proprietar" };
+export const ROLE_LABEL: Record<SignerRole, string> = { client: "Client", proprietar: "Proprietar", agentie: "Agenție" };
 export const REQUEST_KIND_LABEL: Record<RequestKind, string> = { vizionare: "Vizionare", rezervare: "Rezervare" };
 export const REQUEST_STATUS_LABEL = { nou: "Nou", preluat: "Preluat", respins: "Respins" } as const;
 
@@ -69,7 +70,7 @@ export interface Badge {
   label: string;
   tone: "wait" | "done" | "off";
 }
-const WAITING: Record<SignerRole, string> = { client: "Așteaptă clientul", proprietar: "Așteaptă proprietarul" };
+const WAITING: Record<SignerRole, string> = { client: "Așteaptă clientul", proprietar: "Așteaptă proprietarul", agentie: "Așteaptă agenția" };
 
 /** One badge per missing signature while open; a single "Semnat" / "Anulat" otherwise. */
 export function docBadges(d: Pick<DocSummary, "status" | "signers">): Badge[] {
