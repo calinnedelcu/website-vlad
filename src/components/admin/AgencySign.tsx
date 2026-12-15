@@ -5,6 +5,7 @@ import { ApiError, signAsAgency } from "../../lib/api";
 import { canonicalText, getTemplate, sha256Hex, type SignerFields } from "../../lib/documente";
 import type { DocDetail } from "../../lib/documente/api-types";
 import { signerFieldsSchema } from "../../lib/documente/schema";
+import { VERSION_MESSAGE } from "../../lib/pdf/input";
 import { SignatureCanvas, type SignatureValue } from "../semnare/SignatureCanvas";
 import { signatureOk } from "../semnare/signature";
 import { signatureProblem } from "../semnare/state";
@@ -28,6 +29,7 @@ export function AgencySign({ doc, onSigned }: { doc: DocDetail; onSigned: () => 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!parsed.success || !sig.png || !ready || inflight.current) return;
+    if (doc.templateVersion !== getTemplate(doc.kind).version) return setError(VERSION_MESSAGE);
     inflight.current = true;
     setBusy(true);
     setError(null);

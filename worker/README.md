@@ -143,7 +143,8 @@ De lămurit cu Vlad și agenția:
 
 Migrarea `0002_contract_proprietar.sql` schimbă schema pe baza live, deci în ordinea asta:
 
-1. **Backup**: `npx wrangler d1 export vlad-semnare --remote --output backup-<DATA>.sql`. Fișierul conține date personale: păstrează-l în afara repo-ului. Al doilea drum de restaurare e D1 Time Travel (secțiunea 7).
-2. **Migrare**: `npx wrangler d1 migrations apply vlad-semnare --remote` (cere confirmare, `y`).
-3. **Deploy**: `npm run deploy`.
-4. **Verificare**: `npx wrangler d1 execute vlad-semnare --remote --command "SELECT sql FROM sqlite_master WHERE name='documents'"` arată `contract_proprietar`; numărul de rânduri din fiecare tabel e cel din backup; PDF-ul documentului deja semnat se deschide și are același hash salvat.
+1. **Numără rândurile (doar citire)**: `npx wrangler d1 execute vlad-semnare --remote --command "SELECT 'documents', count(*) FROM documents UNION ALL SELECT 'signers', count(*) FROM signers UNION ALL SELECT 'events', count(*) FROM events"`. Notează cele trei numere.
+2. **Backup**: `npx wrangler d1 export vlad-semnare --remote --output backup-<DATA>.sql`. Fișierul conține date personale: păstrează-l în afara repo-ului. Al doilea drum de restaurare e D1 Time Travel (secțiunea 7).
+3. **Migrare**: `npx wrangler d1 migrations apply vlad-semnare --remote` (cere confirmare, `y`).
+4. **Deploy**: `npm run deploy`.
+5. **Verificare**: `npx wrangler d1 execute vlad-semnare --remote --command "SELECT sql FROM sqlite_master WHERE name='documents'"` arată `contract_proprietar`; aceeași interogare de numărare de la pasul 1 dă aceleași trei numere notate acolo; PDF-ul documentului deja semnat se deschide și are același hash salvat.

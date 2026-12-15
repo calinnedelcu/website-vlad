@@ -151,9 +151,11 @@ export function DocumentDetail() {
                     IP: {s.ip ?? "necunoscut"}
                   </p>
                 ) : d.status === "anulat" ? null : agency ? (
-                  <button type="button" className={BUTTON} onClick={() => setAgencyOpen((o) => !o)}>
-                    Semnează ca agenție
-                  </button>
+                  d.fileUploaded && (
+                    <button type="button" className={BUTTON} onClick={() => setAgencyOpen((o) => !o)}>
+                      Semnează ca agenție
+                    </button>
+                  )
                 ) : (
                   <p className={`text-sm ${expired ? "text-bronze" : "text-ink-soft"}`}>
                     {expired ? "Linkul a expirat" : `Linkul e valabil până la ${fmtDateTime(s.expiresAt)}`}

@@ -190,7 +190,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
       <h1 className="display-md text-ink">Document nou</h1>
       {request && (
         <p className="text-ink-soft text-sm">
-          Din cererea lui <strong>{request.name}</strong> ({request.phone}). Datele clientului se completează automat.
+          Din cererea lui <strong>{request.name}</strong> ({request.phone}).{kind !== "contract_proprietar" && " Datele clientului se completează automat."}
         </p>
       )}
 
