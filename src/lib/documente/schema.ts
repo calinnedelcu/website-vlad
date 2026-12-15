@@ -11,6 +11,17 @@ export function isValidPhone(input: string): boolean {
   if (ro !== null) return /^0(?:7[1-9]|[23][1-9])\d{7}$/.test(ro);
   return /^[1-9]\d{6,14}$/.test(intl![1]);
 }
+const CNP_WEIGHTS = [2, 7, 9, 1, 4, 6, 3, 5, 8, 2, 7, 9];
+
+/** Romanian CNP: 13 digits, first 1-9, a real month and day, and the official check digit. */
+export function isValidCnp(s: string): boolean {
+  if (!/^[1-9]\d{12}$/.test(s)) return false;
+  const month = Number(s.slice(3, 5));
+  const day = Number(s.slice(5, 7));
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const sum = CNP_WEIGHTS.reduce((acc, w, i) => acc + w * Number(s[i]), 0) % 11;
+  return (sum === 10 ? 1 : sum) === Number(s[12]);
+}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const IBAN = /^RO\d{2}[A-Z]{4}[A-Z0-9]{16}$/;
 
@@ -47,6 +58,17 @@ const birthDate = z
       }),
   );
 
+const cnp = z
+  .string()
+  .transform((s) => normalizeText(s).replace(/\s+/g, ""))
+  .pipe(z.string().refine(isValidCnp));
+
+/** ID card or passport series and number, e.g. "RX 123456"; upper-cased, spaces collapsed. */
+const actIdentitate = z
+  .string()
+  .transform((s) => normalizeText(s).toUpperCase().replace(/\s+/g, " "))
+  .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9 -]{3,18}[A-Z0-9]$/));
+
 const iban = z
   .string()
   .transform((s) => normalizeText(s).replace(/\s+/g, ""))
@@ -55,6 +77,8 @@ const iban = z
 const signerShape = {
   nume: text(3, 120),
   dataNasterii: birthDate,
+  cnp,
+  actIdentitate,
   cetatenie: short,
   domiciliu: short,
   telefon: phone,

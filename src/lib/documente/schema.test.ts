@@ -3,7 +3,8 @@ import { dealFieldsSchema, requestInputSchema, signerFieldsSchema } from "./sche
 
 const client = {
   nume: "Ion Popescu",
-  dataNasterii: "1990-05-17",
+  cnp: "1900517123453",
+  actIdentitate: "RX 123456",
   cetatenie: "română",
   domiciliu: "București, Str. Exemplu 1",
   telefon: "+40 722 123 456",
@@ -29,23 +30,49 @@ function yearsAgo(n: number, dayOffset = 0): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** The rental reservation still asks for the birthdate. */
+const without = (o: Record<string, string>, key: string): Record<string, string> => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+const tenant: Record<string, string> = { ...without(without(client, "cnp"), "actIdentitate"), dataNasterii: "1990-05-17" };
+
 describe("signerFieldsSchema", () => {
   it("accepts a valid client", () => {
     expect(signerFieldsSchema("rezervare_vanzare").safeParse(client).success).toBe(true);
   });
 
   it("rejects age 17 and accepts exactly 18", () => {
-    const s = signerFieldsSchema("rezervare_vanzare");
-    expect(s.safeParse({ ...client, dataNasterii: yearsAgo(17) }).success).toBe(false);
-    expect(s.safeParse({ ...client, dataNasterii: yearsAgo(18) }).success).toBe(true);
-    expect(s.safeParse({ ...client, dataNasterii: yearsAgo(18, 1) }).success).toBe(false);
-    expect(s.safeParse({ ...client, dataNasterii: yearsAgo(111) }).success).toBe(false);
+    const s = signerFieldsSchema("rezervare_inchiriere");
+    expect(s.safeParse({ ...tenant, dataNasterii: yearsAgo(17) }).success).toBe(false);
+    expect(s.safeParse({ ...tenant, dataNasterii: yearsAgo(18) }).success).toBe(true);
+    expect(s.safeParse({ ...tenant, dataNasterii: yearsAgo(18, 1) }).success).toBe(false);
+    expect(s.safeParse({ ...tenant, dataNasterii: yearsAgo(111) }).success).toBe(false);
   });
 
   it("rejects impossible dates and bad formats", () => {
+    const s = signerFieldsSchema("rezervare_inchiriere");
+    expect(s.safeParse({ ...tenant, dataNasterii: "1990-02-31" }).success).toBe(false);
+    expect(s.safeParse({ ...tenant, dataNasterii: "17/05/1990" }).success).toBe(false);
+  });
+
+  it("the sale reservation asks for CNP and ID instead of the birthdate", () => {
     const s = signerFieldsSchema("rezervare_vanzare");
-    expect(s.safeParse({ ...client, dataNasterii: "1990-02-31" }).success).toBe(false);
-    expect(s.safeParse({ ...client, dataNasterii: "17/05/1990" }).success).toBe(false);
+    expect(s.safeParse({ ...client, dataNasterii: "1990-05-17" }).success).toBe(false);
+    expect(s.safeParse(without(client, "cnp")).success).toBe(false);
+    expect(s.safeParse(without(client, "actIdentitate")).success).toBe(false);
+  });
+
+  it("accepts only CNPs with a correct check digit and a real month and day", () => {
+    const ok = (cnp: string) => signerFieldsSchema("rezervare_vanzare").safeParse({ ...client, cnp }).success;
+    for (const c of ["1900517123453", "2981231400231", "7000101123450", " 1900517123453 "]) expect(ok(c), c).toBe(true);
+    for (const c of ["1900517123454", "190051712345", "19005171234531", "0900517123453", "1901317123459", "1900500123453", "abcdefghijklm", ""]) {
+      expect(ok(c), c).toBe(false);
+    }
+  });
+
+  it("accepts an ID series and number, upper-cased", () => {
+    const s = signerFieldsSchema("rezervare_vanzare");
+    expect(s.parse({ ...client, actIdentitate: "rx  123456" }).actIdentitate).toBe("RX 123456");
+    expect(s.safeParse({ ...client, actIdentitate: "AB123456" }).success).toBe(true);
+    for (const a of ["", "12", "RX 123456 !", "R".repeat(21)]) expect(s.safeParse({ ...client, actIdentitate: a }).success, a).toBe(false);
   });
 
   it("normalizes cedilla to comma-below", () => {
@@ -97,7 +124,7 @@ describe("signerFieldsSchema", () => {
 
   it("requires only the kind's keys and rejects unknown ones", () => {
     const viz = signerFieldsSchema("fisa_vizionare");
-    const { cetatenie, domiciliu, ...minimal } = client;
+    const { cetatenie, domiciliu, ...minimal } = tenant;
     void cetatenie;
     void domiciliu;
     expect(viz.safeParse(minimal).success).toBe(true);

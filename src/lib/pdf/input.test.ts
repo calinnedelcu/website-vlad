@@ -4,7 +4,7 @@ import { TemplateVersionError, toPdfInput, type PdfSource } from "./input";
 const src: PdfSource = {
   documentId: "d1",
   kind: "rezervare_vanzare",
-  templateVersion: "rezervare_vanzare@1",
+  templateVersion: "rezervare_vanzare@2",
   deal: { pret: "100" },
   documentSha256: "abc",
   signers: [

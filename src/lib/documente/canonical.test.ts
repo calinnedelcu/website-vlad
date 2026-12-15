@@ -51,7 +51,8 @@ describe("documente", () => {
     expect(canonicalText(d, "client")).toContain("Ștefan Țurcanu");
   });
 
-  it.each(kinds)("no CNP or ID wording (%s)", (kind) => {
+  // The sale reservation asks for CNP and ID on purpose (decided 2026-12-15); the others still must not.
+  it.each(kinds.filter((k) => k !== "rezervare_vanzare"))("no CNP or ID wording (%s)", (kind) => {
     const text = getTemplate(kind).blocks.map((b) => b.text).join("\n");
     expect(text).not.toMatch(/\bCNP\b|\bseria\b|\bC\.I\.|\bCI\b/);
   });

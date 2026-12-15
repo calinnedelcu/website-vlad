@@ -31,7 +31,8 @@ beforeAll(async () => {
 
 const person = (nume: string, extra: Record<string, string> = {}) => ({
   nume,
-  dataNasterii: "1980-05-01",
+  cnp: "1800501123455",
+  actIdentitate: "TM 123456",
   cetatenie: "română",
   domiciliu: "Str. Florilor 3, Timișoara",
   telefon: "+40 733 000 111",
@@ -93,7 +94,7 @@ describe("GET /sign/:token", () => {
     expect(await res.json()).toEqual({
       role: "client",
       kind: "rezervare_vanzare",
-      templateVersion: "rezervare_vanzare@1",
+      templateVersion: "rezervare_vanzare@2",
       deal,
       fields: {},
       otherSigned: false,

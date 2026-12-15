@@ -96,7 +96,7 @@ describe("submitOutcome", () => {
 
 describe("fieldErrors", () => {
   const schema = signerFieldsSchema("rezervare_vanzare");
-  const ok = { nume: "Ana Pop", dataNasterii: "1990-05-17", cetatenie: "română", domiciliu: "Str. A 1", telefon: "0712345678", email: "a@b.ro" };
+  const ok = { nume: "Ana Pop", cnp: "2981231400231", actIdentitate: "RX 123456", cetatenie: "română", domiciliu: "Str. A 1", telefon: "0712345678", email: "a@b.ro" };
   const errorsOf = (v: Record<string, string>) => {
     const r = schema.safeParse(v);
     return r.success ? {} : fieldErrors(r.error.issues);
@@ -107,11 +107,12 @@ describe("fieldErrors", () => {
   });
 
   it("maps each failing field to its own Romanian message", () => {
-    const e = errorsOf({ ...ok, nume: "Al", telefon: "12", email: "x", dataNasterii: "2020-01-01", cetatenie: "" });
-    expect(Object.keys(e).sort()).toEqual(["cetatenie", "dataNasterii", "email", "nume", "telefon"]);
+    const e = errorsOf({ ...ok, nume: "Al", telefon: "12", email: "x", cnp: "123", actIdentitate: "!", cetatenie: "" });
+    expect(Object.keys(e).sort()).toEqual(["actIdentitate", "cetatenie", "cnp", "email", "nume", "telefon"]);
     expect(e.nume).toMatch(/3 caractere/);
     expect(e.telefon).toMatch(/Telefon/);
-    expect(e.dataNasterii).toMatch(/18/);
+    expect(e.cnp).toMatch(/CNP/);
+    expect(e.actIdentitate).toMatch(/seria/);
   });
 });
 

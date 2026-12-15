@@ -4,7 +4,9 @@ export type SignerRole = "client" | "proprietar";
 
 export interface SignerFields {
   nume: string;
-  dataNasterii: string; // YYYY-MM-DD
+  dataNasterii?: string; // YYYY-MM-DD
+  cnp?: string;
+  actIdentitate?: string; // ID card or passport series and number
   cetatenie: string;
   domiciliu: string;
   telefon: string;

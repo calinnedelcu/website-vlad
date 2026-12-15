@@ -69,6 +69,8 @@ export function submitOutcome(e: unknown, earlierTransient: boolean): SubmitOutc
 const FIELD_MESSAGE: Record<string, string> = {
   nume: "Scrie numele complet (minim 3 caractere).",
   dataNasterii: "Data nașterii trebuie să fie reală, cu vârsta între 18 și 110 ani.",
+  cnp: "CNP invalid. Verifică cele 13 cifre.",
+  actIdentitate: "Scrie seria și numărul actului de identitate (ex. RX 123456).",
   cetatenie: "Completează cetățenia.",
   domiciliu: "Completează domiciliul.",
   telefon: "Telefon invalid (de exemplu 0712 345 678; din străinătate, cu prefixul țării, ex. +49 30 1234567).",
