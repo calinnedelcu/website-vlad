@@ -358,6 +358,14 @@ describe("contract_proprietar", () => {
     expect(detail.signers.find((s) => s.role === "proprietar")!.fields).toMatchObject({ nume: "Maria Ionescu" });
   });
 
+  it("lists a contract under the owner's name, and a sale still under the client's", async () => {
+    const { id } = (await (await createContract()).json()) as Created;
+    const { id: saleId } = (await (await createSale({ prefill: { proprietar: owner } })).json()) as Created;
+    const list = ((await (await send("GET", "/admin/documents", token)).json()) as { documents: DocSummary[] }).documents;
+    expect(list.find((d) => d.id === id)!.clientName).toBe("Maria Ionescu");
+    expect(list.find((d) => d.id === saleId)!.clientName).toBeNull();
+  });
+
   it("refuses a contract without a file hash", async () => {
     expect((await createContract({ deal: { fileSize: "12345" } })).status).toBe(400);
   });

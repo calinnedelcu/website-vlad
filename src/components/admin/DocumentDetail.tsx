@@ -86,7 +86,10 @@ export function DocumentDetail() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        {d.status === "semnat" && (
+        {d.status === "semnat" && d.kind === "contract_proprietar" && !d.fileUploaded && (
+          <p className="text-muted self-center text-sm">Fișierul contractului nu e încă încărcat.</p>
+        )}
+        {d.status === "semnat" && (d.kind !== "contract_proprietar" || d.fileUploaded) && (
           <button type="button" className={BUTTON} onClick={download} disabled={pdfBusy}>
             {pdfBusy ? "Se pregătește PDF-ul…" : "Descarcă PDF"}
           </button>

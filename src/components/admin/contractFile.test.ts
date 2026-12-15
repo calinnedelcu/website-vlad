@@ -1,4 +1,4 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, PDFNumber } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { checkContractFile } from "./contractFile";
 
@@ -30,5 +30,11 @@ describe("checkContractFile", () => {
   it("refuses a PDF that cannot be read", async () => {
     const broken = new TextEncoder().encode("%PDF-1.7\nthis is not a pdf body");
     expect(await checkContractFile(broken)).toEqual({ ok: false, message: "PDF-ul nu poate fi citit (este protejat cu parolă sau deteriorat)." });
+  });
+  it("refuses a PDF that opens but whose pages cannot be copied into the final PDF", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    doc.getPage(0).node.set(PDFName.of("Parent"), PDFNumber.of(5));
+    expect(await checkContractFile(await doc.save())).toEqual({ ok: false, message: "PDF-ul nu poate fi citit (este protejat cu parolă sau deteriorat)." });
   });
 });

@@ -1,4 +1,3 @@
-import { rezervareVanzare } from "./rezervare-vanzare";
 import type { Template } from "../types";
 
 export const contractProprietar: Template = {
@@ -7,7 +6,7 @@ export const contractProprietar: Template = {
   title: "CONTRACT ÎNTRE AGENȚIE ȘI PROPRIETAR",
   roles: ["proprietar", "agentie"],
   dealKeys: ["fileSha256", "fileSize"],
-  signerKeys: rezervareVanzare.signerKeys,
+  signerKeys: ["nume", "cnp", "actIdentitate", "cetatenie", "domiciliu", "telefon", "email"],
   roleKeys: { agentie: ["nume"] },
   blocks: [
     { t: "heading", text: "CONTRACT ÎNTRE AGENȚIE ȘI PROPRIETAR" },

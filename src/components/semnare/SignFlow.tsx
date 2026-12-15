@@ -197,7 +197,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
 
   // `sursa` is optional and the schema rejects an empty string, so an empty one is left out.
   const payload = Object.fromEntries(Object.entries(values).filter(([k, v]) => k !== "sursa" || v.trim() !== ""));
-  const parsed = signerFieldsSchema(info.kind).safeParse(payload);
+  const parsed = signerFieldsSchema(info.kind, info.role).safeParse(payload);
   const data: DocData = {
     template,
     deal: info.deal,

@@ -102,6 +102,7 @@ describe("viewing sheet versions", () => {
 
 describe("existing templates' text is unchanged", () => {
   const PINS: Record<string, { empty: string; signed: string }> = {
+    "fisa_vizionare@2": { empty: "b5dd39c0296b2b1ac8f429c82bef1ed3e5c28b9398d1fd3b4446183be3ec1d54", signed: "ffb23fce10924509db45d238d016c33ad36e3a4e45de8fd4157bb21a57fdf1db" },
     "fisa_vizionare@1": { empty: "ee38193c2878b4837dde2dbdafd7671851d1cf95594ba87bf6511f98abc5d978", signed: "cb784183b90acba9884f0bc871eff39cead33af04e07e5c9cc596ef8415457eb" },
     "rezervare_vanzare@3": { empty: "cd695f621d7daa8f406f3fb61534eb7cd7ec7e52c0f9923e47d2e75c77d3d771", signed: "6e2b87752287031e8a2caf00757463d6fe83c5ab58ba0894f3a7e9cbf9f53dda" },
     "rezervare_inchiriere@2": { empty: "f20db6282cc9162976d609ed05c1e236a213495def1132a2ce22cd6f479da1da", signed: "a26917922023e107340728a5020d9d716a90ae2c63cc7e09208939a77aea5600" },

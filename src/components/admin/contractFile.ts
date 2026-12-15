@@ -13,7 +13,10 @@ export async function checkContractFile(bytes: Uint8Array): Promise<ContractFile
   try {
     const { PDFDocument } = await import("pdf-lib");
     // getPageCount: a damaged file pdf-lib "recovers" with no pages could not be copied into the final PDF either.
-    if ((await PDFDocument.load(bytes)).getPageCount() === 0) throw new Error("no pages");
+    const src = await PDFDocument.load(bytes);
+    if (src.getPageCount() === 0) throw new Error("no pages");
+    // The final PDF copies every page; a file whose pages pdf-lib cannot copy would fail only at download.
+    await (await PDFDocument.create()).copyPages(src, src.getPageIndices());
   } catch {
     return { ok: false, message: "PDF-ul nu poate fi citit (este protejat cu parolă sau deteriorat)." };
   }
