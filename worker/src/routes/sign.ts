@@ -268,18 +268,21 @@ function toBase64(b: Uint8Array): string {
   return new TextDecoder().decode(out);
 }
 
+/**
+ * The document for download, at any stage. Until everyone has signed it is redacted: the caller gets their own
+ * data only if they signed, and another party only by name, signing time and signature image.
+ */
 export async function getSignDocument(env: Env, token: string): Promise<Response> {
   const link = await loadLink(env, token);
-  if (link.status !== "semnat") {
-    throw new HttpError(409, "incomplet", "Documentul nu a fost încă semnat de toate părțile.");
-  }
+  const complete = link.status === "semnat";
   const signers = await signersOf(env, link.documentId);
-  const documentSha256 = link.documentSha256 ?? (await ensureDocumentHash(env, link));
-  if (!documentSha256) {
+  const documentSha256 = complete ? (link.documentSha256 ?? (await ensureDocumentHash(env, link))) : null;
+  if (complete && !documentSha256) {
     throw new HttpError(409, "versiune", "Documentul a fost creat cu o versiune veche a modelului.");
   }
   const signatures: Record<string, string> = {};
   for (const s of signers) {
+    if (s.state !== "signed") continue;
     const obj = s.signature_key ? await env.FILES.get(s.signature_key) : null;
     if (!obj) throw new HttpError(500, "internal", "Semnătura lipsește.");
     signatures[s.role] = toBase64(new Uint8Array(await obj.arrayBuffer()));
@@ -289,9 +292,16 @@ export async function getSignDocument(env: Env, token: string): Promise<Response
     kind: link.kind,
     templateVersion: link.templateVersion,
     deal: link.deal,
+    status: link.status,
+    role: link.role,
     signers: signers.map((s) => {
+      const signed = s.state === "signed";
       const fields = JSON.parse(s.fields) as Fields;
-      return { role: s.role, fields, signedAt: s.signed_at, ip: s.ip, telefon: fields.telefon };
+      if (!signed) return { role: s.role, state: s.state, fields: {}, signedAt: null, ip: null };
+      if (complete || s.id === link.signerId) {
+        return { role: s.role, state: s.state, fields, signedAt: s.signed_at, ip: s.ip, telefon: fields.telefon };
+      }
+      return { role: s.role, state: s.state, fields: { nume: fields.nume }, signedAt: s.signed_at, ip: null };
     }),
     documentSha256,
     signatures,

@@ -3,6 +3,8 @@ import { renderBlocks, type DocData, type SignerRole } from "../documente";
 export interface Evidence {
   documentId: string;
   documentSha256: string;
+  /** Not everyone has signed yet: every page is marked and the evidence leaves out phones, IPs and the hash. */
+  inProgress?: boolean;
   signers: { role: SignerRole; nume: string; signedAt: string /* ISO */; telefon: string; ip: string }[];
 }
 
@@ -17,7 +19,11 @@ export interface PageLine {
   size: number;
   bold: boolean;
   image?: { role: SignerRole; width: number; height: number };
+  /** Drawn in red: the in-progress mark. */
+  warn?: boolean;
 }
+
+export const IN_PROGRESS_MARK = "ÎN CURS DE SEMNARE – nu este documentul final";
 
 export type Measure = (text: string, size: number, bold: boolean) => number;
 
@@ -84,7 +90,13 @@ function wrap(text: string, size: number, bold: boolean, width: number, measure:
   return out;
 }
 
-export function layoutDocument(d: DocData, evidence: Evidence, measure: Measure, pageWidth: number): PageLine[][] {
+export function layoutDocument(
+  d: DocData,
+  evidence: Evidence,
+  measure: Measure,
+  pageWidth: number,
+  withheld: SignerRole[] = [],
+): PageLine[][] {
   const width = pageWidth - 2 * MARGIN_X;
   const pages: PageLine[][] = [[]];
   let top = BODY_TOP; // top of the next line on the current page
@@ -114,7 +126,7 @@ export function layoutDocument(d: DocData, evidence: Evidence, measure: Measure,
   };
 
   // Body. A heading never ends a page: it needs room for itself plus two lines of what follows.
-  renderBlocks(d).forEach((b, i) => {
+  renderBlocks(d, undefined, withheld).forEach((b, i) => {
     if (b.t === "heading") {
       const size = i === 0 ? TITLE : HEADING;
       const lines = textLines(b.text, size, true);
@@ -134,6 +146,11 @@ export function layoutDocument(d: DocData, evidence: Evidence, measure: Measure,
   put(["Semnături"], HEADING, true);
   gap(4);
   for (const s of evidence.signers) {
+    if (!s.signedAt) {
+      put(textLines(`${ROLE_LABEL[s.role]}: nesemnat încă`, BODY, true), BODY, true);
+      gap(8);
+      continue;
+    }
     const label = textLines(`${ROLE_LABEL[s.role]}: ${s.nume}`, BODY, true);
     const stamp = textLines(`Semnat electronic la ${formatBucharest(s.signedAt)}`, BODY, false);
     ensure(heightOf(label.length + stamp.length, BODY) + SIG_H + 12);
@@ -155,10 +172,22 @@ export function layoutDocument(d: DocData, evidence: Evidence, measure: Measure,
   const ev: { lines: string[]; size: number; bold: boolean }[] = [
     { lines: textLines("Evidența semnării", HEADING, true), size: HEADING, bold: true },
     { lines: textLines(`ID document: ${evidence.documentId}`, SMALL, false), size: SMALL, bold: false },
-    { lines: textLines(`SHA-256 al textului complet: ${evidence.documentSha256}`, SMALL, false), size: SMALL, bold: false },
+    {
+      lines: textLines(
+        `SHA-256 al textului complet: ${evidence.inProgress ? "se calculează după ultima semnătură" : evidence.documentSha256}`,
+        SMALL,
+        false,
+      ),
+      size: SMALL,
+      bold: false,
+    },
     ...evidence.signers.map((s) => ({
       lines: textLines(
-        `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest), telefon ${s.telefon}, IP ${s.ip}`,
+        !s.signedAt
+          ? `${ROLE_LABEL[s.role]}: nesemnat încă`
+          : evidence.inProgress
+            ? `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest)`
+            : `${ROLE_LABEL[s.role]}: ${s.nume}, semnat la ${formatBucharest(s.signedAt)} (Europe/Bucharest), telefon ${s.telefon}, IP ${s.ip}`,
         SMALL,
         false,
       ),
@@ -173,5 +202,9 @@ export function layoutDocument(d: DocData, evidence: Evidence, measure: Measure,
     gap(2);
   }
 
+  if (evidence.inProgress) {
+    const x = (pageWidth - measure(IN_PROGRESS_MARK, 9, true)) / 2;
+    for (const page of pages) page.unshift({ text: IN_PROGRESS_MARK, x, y: 85, size: 9, bold: true, warn: true });
+  }
   return pages;
 }

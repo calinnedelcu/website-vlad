@@ -51,6 +51,7 @@ const LABEL: Record<string, string> = {
 };
 const AUTO = { nume: "name", telefon: "tel", email: "email", domiciliu: "street-address" };
 const INPUT = "border-line bg-paper text-ink mt-1 block w-full border px-3 py-3 text-base";
+const LINK_BUTTON = "text-ink text-sm underline underline-offset-4 disabled:opacity-40";
 const BUTTON = "bg-ink text-paper px-7 py-4 text-sm transition-opacity duration-300 hover:opacity-85 disabled:opacity-40";
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
@@ -122,16 +123,23 @@ export function SignFlow() {
       return (
         <Panel title="Semnat">
           <p>Mulțumim! Documentul e complet după ce semnează și cealaltă parte.</p>
+          <Download token={token!} complete={false} />
         </Panel>
       );
     case "complete":
-      return <Complete token={token!} />;
+      return (
+        <Panel title="Document complet">
+          <p>Toate părțile au semnat. Poți descărca documentul semnat.</p>
+          <Download token={token!} complete />
+        </Panel>
+      );
     case "form":
       return <Form token={token!} info={screen.info} onDone={setScreen} />;
   }
 }
 
-function Complete({ token }: { token: string }) {
+/** Downloads the document as it is now: final once everyone signed, otherwise marked as still being signed. */
+function Download({ token, complete }: { token: string; complete: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,9 +150,9 @@ function Complete({ token }: { token: string }) {
       const doc = await getSignedDocument(token);
       const { renderPdf } = await import("../../lib/pdf/render");
       const signatures = Object.fromEntries(Object.entries(doc.signatures).map(([r, b64]) => [r, base64ToBytes(b64)]));
-      const { data, evidence } = toPdfInput(doc);
-      const pdf = await renderPdf(data, evidence, signatures);
-      saveBytes("document-semnat.pdf", pdf, "application/pdf");
+      const { data, evidence, withheld } = toPdfInput(doc);
+      const pdf = await renderPdf(data, evidence, signatures, withheld);
+      saveBytes(doc.status === "semnat" ? "document-semnat.pdf" : "document-in-curs-de-semnare.pdf", pdf, "application/pdf");
     } catch (e) {
       setError(e instanceof ApiError ? describeError(e).message : e instanceof TemplateVersionError ? e.message : "Nu am putut crea PDF-ul. Încearcă din nou.");
     } finally {
@@ -153,13 +161,12 @@ function Complete({ token }: { token: string }) {
   };
 
   return (
-    <Panel title="Document complet">
-      <p>Ambele părți au semnat. Poți descărca documentul semnat.</p>
-      <button type="button" className={BUTTON} onClick={download} disabled={busy}>
-        {busy ? "Se pregătește…" : "Descarcă documentul semnat"}
+    <div className="space-y-2">
+      <button type="button" className={complete ? BUTTON : LINK_BUTTON} onClick={download} disabled={busy}>
+        {busy ? "Se pregătește…" : complete ? "Descarcă documentul semnat" : "Descarcă documentul (în curs de semnare)"}
       </button>
       {error && <p className="text-bronze" role="alert">{error}</p>}
-    </Panel>
+    </div>
   );
 }
 
@@ -239,6 +246,9 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
         <p className="eyebrow text-muted">Semnare document</p>
         <h1 className="display-md text-ink mt-3">{template.title}</h1>
         <p className="text-ink-soft mt-3">Completează datele tale, citește documentul și semnează cu degetul.</p>
+        <div className="mt-4">
+          <Download token={token} complete={false} />
+        </div>
       </div>
 
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">

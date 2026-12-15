@@ -12,9 +12,13 @@ function fill(text: string, d: DocData, role?: SignerRole): string {
   });
 }
 
-export function renderBlocks(d: DocData, viewer?: SignerRole): { t: Block["t"]; text: string }[] {
+/** `withheld`: parties who signed but whose data a partly signed download must not show (never used for hashing). */
+export function renderBlocks(d: DocData, viewer?: SignerRole, withheld: SignerRole[] = []): { t: Block["t"]; text: string }[] {
   return d.template.blocks.map((b) => {
     if (b.t !== "signer") return { t: b.t, text: fill(b.text, d) };
+    if (withheld.includes(b.role)) {
+      return { t: b.t, text: `Date completate de ${b.role.toUpperCase()}; apar în documentul final.` };
+    }
     if (!d.signers[b.role] && b.role !== viewer) {
       return { t: b.t, text: `Se completează de ${b.role.toUpperCase()}` };
     }

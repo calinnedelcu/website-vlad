@@ -1,11 +1,15 @@
 import { getTemplate, type DocData, type DocKind, type SignerFields, type SignerRole } from "../documente";
+import type { DocStatus } from "../documente/api-types";
 import type { Evidence } from "./layout";
 
-/** What both the signing page (`SignedDocument`) and the admin (`DocDetail`) know about a finished document. */
+/** What both the signing page (`SignedDocument`) and the admin (`DocDetail`) know about a document, at any stage. */
 export interface PdfSource {
   documentId: string;
   kind: DocKind;
   templateVersion: string;
+  status: DocStatus;
+  /** The signer downloading it; other parties who signed are then withheld until the document is complete. */
+  role?: SignerRole;
   deal: Record<string, string>;
   documentSha256: string | null;
   signers: { role: SignerRole; fields: Record<string, string>; signedAt: string | null; ip: string | null }[];
@@ -22,18 +26,24 @@ export class TemplateVersionError extends Error {
   }
 }
 
-/** Template data and evidence section for `renderPdf`; a missing IP reads "necunoscut". */
-export function toPdfInput(d: PdfSource): { data: DocData; evidence: Evidence } {
+/**
+ * Template data, evidence section and withheld parties for `renderPdf`. Only signers who signed fill their block;
+ * an unsigned one has an empty `signedAt`. A missing IP reads "necunoscut".
+ */
+export function toPdfInput(d: PdfSource): { data: DocData; evidence: Evidence; withheld: SignerRole[] } {
   if (d.templateVersion !== getTemplate(d.kind).version) throw new TemplateVersionError();
+  const inProgress = d.status !== "semnat";
+  const signed = d.signers.filter((s) => s.signedAt);
   return {
     data: {
       template: getTemplate(d.kind),
       deal: d.deal,
-      signers: Object.fromEntries(d.signers.map((s) => [s.role, s.fields as unknown as SignerFields])),
+      signers: Object.fromEntries(signed.map((s) => [s.role, s.fields as unknown as SignerFields])),
     },
     evidence: {
       documentId: d.documentId,
       documentSha256: d.documentSha256 ?? "",
+      inProgress,
       signers: d.signers.map((s) => ({
         role: s.role,
         nume: s.fields.nume ?? "",
@@ -42,6 +52,7 @@ export function toPdfInput(d: PdfSource): { data: DocData; evidence: Evidence } 
         ip: s.ip ?? "necunoscut",
       })),
     },
+    withheld: inProgress && d.role ? signed.filter((s) => s.role !== d.role).map((s) => s.role) : [],
   };
 }
 

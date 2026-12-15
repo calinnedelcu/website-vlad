@@ -34,6 +34,27 @@ function evidence(d: DocData, signedAt = "2026-03-29T08:30:00Z"): Evidence {
 const textOf = (lines: PageLine[]) => lines.map((l) => l.text).join("\n");
 
 describe("layoutDocument", () => {
+  it("while in progress: marks every page, lists unsigned signers and hides phone and IP", () => {
+    const d = data("rezervare_vanzare");
+    const ev = evidence(d);
+    ev.inProgress = true;
+    ev.signers = ev.signers.map((s) => (s.role === "client" ? { ...s, nume: "", signedAt: "", telefon: "", ip: "" } : s));
+    const pages = layoutDocument({ ...d, signers: { proprietar: d.signers.proprietar } }, ev, measure, PAGE_W, ["proprietar"]);
+    for (const p of pages) expect(p.find((l) => l.warn)?.text).toBe("ÎN CURS DE SEMNARE – nu este documentul final");
+    const all = pages.map(textOf).join("\n");
+    expect(all).toContain("CLIENT: nesemnat încă");
+    expect(all).toContain("Date completate de PROPRIETAR; apar în documentul final.");
+    expect(all).toContain("SHA-256 al textului complet: se calculează după ultima semnătură");
+    expect(all).not.toContain("203.0.113.7");
+    expect(all).not.toContain("0712345678");
+    expect(pages.flat().filter((l) => l.image).map((l) => l.image!.role)).toEqual(["proprietar"]);
+  });
+
+  it("a complete document has no in-progress mark", () => {
+    const d = data("rezervare_vanzare");
+    expect(layoutDocument(d, evidence(d), measure, PAGE_W).flat().some((l) => l.warn)).toBe(false);
+  });
+
   it("puts the evidence section with the document hash on the last page", () => {
     const d = data("rezervare_inchiriere");
     const pages = layoutDocument(d, evidence(d), measure, PAGE_W);
