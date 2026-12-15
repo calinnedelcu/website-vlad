@@ -31,7 +31,8 @@ beforeAll(async () => {
 
 const owner = {
   nume: "Maria Ionescu",
-  dataNasterii: "1980-05-01",
+  cnp: "1800501123455",
+  actIdentitate: "TM 123456",
   cetatenie: "română",
   domiciliu: "Str. Florilor 3, Timișoara",
   telefon: "+40 733 000 111",
@@ -126,7 +127,7 @@ describe("documents", () => {
     expect(rows.results.every((r) => r.state === "unused")).toBe(true);
     expect(rows.results.some((r) => b.links.some((l) => l.token === r.token_hash))).toBe(false);
     const doc = await env.DB.prepare("SELECT status, template_version FROM documents WHERE id = ?").bind(b.id).first();
-    expect(doc).toEqual({ status: "trimis", template_version: "rezervare_vanzare@1" });
+    expect(doc).toEqual({ status: "trimis", template_version: "rezervare_vanzare@2" });
   });
 
   it("creates a viewing sheet with one signer", async () => {

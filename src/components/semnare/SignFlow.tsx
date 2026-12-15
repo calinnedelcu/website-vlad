@@ -41,6 +41,8 @@ type Screen =
 const LABEL: Record<string, string> = {
   nume: "Nume complet",
   dataNasterii: "Data nașterii",
+  cnp: "CNP",
+  actIdentitate: "Seria și nr. actului de identitate",
   cetatenie: "Cetățenie",
   domiciliu: "Domiciliu",
   telefon: "Telefon",
@@ -250,6 +252,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
                 className={`${INPUT} ${msg ? "border-bronze" : ""}`}
                 type={k === "dataNasterii" ? "date" : k === "email" ? "email" : k === "telefon" ? "tel" : "text"}
                 autoComplete={(AUTO as Record<string, string>)[k] ?? "off"}
+                inputMode={k === "cnp" ? "numeric" : undefined}
                 required={k !== "sursa"}
                 aria-invalid={msg ? true : undefined}
                 aria-describedby={msg ? `err-${k}` : undefined}

@@ -2,7 +2,7 @@ import type { Template } from "../types";
 
 export const rezervareVanzare: Template = {
   kind: "rezervare_vanzare",
-  version: "rezervare_vanzare@1",
+  version: "rezervare_vanzare@2",
   title: "CONTRACT DE REZERVARE PROPRIETATE",
   roles: ["proprietar", "client"],
   dealKeys: [
@@ -29,7 +29,7 @@ export const rezervareVanzare: Template = {
     "dataPrelungire",
     "observatii",
   ],
-  signerKeys: ["nume", "dataNasterii", "cetatenie", "domiciliu", "telefon", "email"],
+  signerKeys: ["nume", "cnp", "actIdentitate", "cetatenie", "domiciliu", "telefon", "email"],
   blocks: [
     { t: "heading", text: "CONTRACT DE REZERVARE PROPRIETATE" },
     { t: "para", text: "Nr. {deal.nrContract} Data: {deal.rezervareDela}" },
@@ -38,13 +38,13 @@ export const rezervareVanzare: Template = {
     {
       t: "signer",
       role: "proprietar",
-      text: "Dl./Dna. {signer.nume}, cetățean {signer.cetatenie}, domiciliat/ă în {signer.domiciliu}, născut/ă la data de {signer.dataNasterii}, în calitate de promiteNT VÂNZĂTOR denumită în cele ce urmează PROPRIETAR, convin următoarele pe de o parte,",
+      text: "Dl./Dna. {signer.nume}, cetățean {signer.cetatenie}, domiciliat/ă în {signer.domiciliu}, CNP {signer.cnp}, act de identitate seria și nr. {signer.actIdentitate}, în calitate de promiteNT VÂNZĂTOR denumită în cele ce urmează PROPRIETAR, convin următoarele pe de o parte,",
     },
     { t: "para", text: "si" },
     {
       t: "signer",
       role: "client",
-      text: "Dl./Dna {signer.nume}, cetățean {signer.cetatenie}, domiciliat/ă în {signer.domiciliu}, născut/ă la data de {signer.dataNasterii}, în calitate de promiteNT CUMPĂRĂTOR denumită în cele ce urmează CUMPĂRATOR, convin următoarele:",
+      text: "Dl./Dna {signer.nume}, cetățean {signer.cetatenie}, domiciliat/ă în {signer.domiciliu}, CNP {signer.cnp}, act de identitate seria și nr. {signer.actIdentitate}, în calitate de promiteNT CUMPĂRĂTOR denumită în cele ce urmează CUMPĂRATOR, convin următoarele:",
     },
     { t: "heading", text: "2. OBIECTUL CONTRACTULUI" },
     { t: "para", text: "Obiectul contractului reprezinta rezervarea proprietatii detaliată la punctul 2.3 din acest contract." },

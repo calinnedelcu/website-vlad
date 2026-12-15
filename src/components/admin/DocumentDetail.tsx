@@ -223,6 +223,8 @@ export function DocumentDetail() {
 const FIELD_LABEL: Record<string, string> = {
   nume: "Nume",
   dataNasterii: "Data nașterii",
+  cnp: "CNP",
+  actIdentitate: "Act de identitate",
   cetatenie: "Cetățenie",
   domiciliu: "Domiciliu",
   telefon: "Telefon",
