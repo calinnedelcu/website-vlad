@@ -273,9 +273,6 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
         <h1 className="display-md text-ink mt-3">{template.title}</h1>
         {isContract && info.propertyTitle && <p className="text-ink mt-2">Proprietatea: {info.propertyTitle}</p>}
         <p className="text-ink-soft mt-3">Completează datele tale, citește documentul și semnează cu degetul.</p>
-        <div className="mt-4">
-          <Download token={token} complete={false} />
-        </div>
       </div>
 
       {isContract && (
@@ -320,7 +317,10 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
         })}
       </fieldset>
 
-      <DocumentView data={data} role={info.role} />
+      <div className="space-y-4">
+        <DocumentView data={data} role={info.role} />
+        <Download token={token} complete={false} />
+      </div>
 
       <label className="text-ink flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-1 size-5 shrink-0" checked={consent} disabled={busy} onChange={(e) => setConsent(e.target.checked)} />
