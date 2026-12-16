@@ -176,7 +176,7 @@ export function DocumentDetail() {
                   </button>
                 )}
                 {!agency && fresh && d.status !== "anulat" && (
-                  <LinkCard kind={d.kind} download={s.state === "signed"} role={fresh.role} token={fresh.token} expiresAt={fresh.expiresAt} propertyTitle={d.propertyTitle} phone={s.fields.telefon ?? (s.role === "client" ? clientPhone : undefined)} />
+                  <LinkCard kind={d.kind} download={s.state === "signed"} role={fresh.role} token={fresh.token} expiresAt={fresh.expiresAt} phone={s.fields.telefon ?? (s.role === "client" ? clientPhone : undefined)} />
                 )}
               </div>
             );

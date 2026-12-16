@@ -12,7 +12,17 @@ export function whatsappLink(phone: string | undefined, text: string): string {
 
 export const signerUrl = (token: string, kind: DocKind): string => `${site.url}/semneaza/${SIGN_PAGES[kind].slug}/?t=${token}`;
 
-export const whatsappMessage = (propertyTitle: string, link: string, download = false): string =>
-  download
-    ? `Bună ziua! Documentul semnat pentru ${propertyTitle} îl puteți descărca aici: ${link}`
-    : `Bună ziua! Documentul pentru ${propertyTitle} îl puteți completa și semna aici: ${link}`;
+/** The document's name in the WhatsApp message, with the pronoun and "signed" that agree with it. */
+const MESSAGE_NAME: Record<DocKind, { name: string; it: string; signed: string }> = {
+  fisa_vizionare: { name: "Fișa de vizionare", it: "o", signed: "semnată" },
+  rezervare_vanzare: { name: "Rezervare vânzare", it: "o", signed: "semnată" },
+  rezervare_inchiriere: { name: "Rezervare închiriere", it: "o", signed: "semnată" },
+  contract_proprietar: { name: "Contract proprietar", it: "îl", signed: "semnat" },
+};
+
+export const whatsappMessage = (kind: DocKind, link: string, download = false): string => {
+  const { name, it, signed } = MESSAGE_NAME[kind];
+  return download
+    ? `Bună ziua! ${name} ${signed} ${it} puteți descărca aici: ${link}`
+    : `Bună ziua! ${name} ${it} puteți completa și semna aici: ${link}`;
+};

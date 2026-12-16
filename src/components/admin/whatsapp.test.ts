@@ -24,9 +24,14 @@ describe("signerUrl / whatsappMessage", () => {
     expect(signerUrl("abc-DEF_1", "fisa_vizionare")).toBe("https://vlad-nedelcu.ro/semneaza/fisa-vizionare/?t=abc-DEF_1");
     expect(signerUrl("x", "rezervare_inchiriere")).toBe("https://vlad-nedelcu.ro/semneaza/rezervare-inchiriere/?t=x");
   });
-  it("greets and names the property and the link", () => {
-    expect(whatsappMessage("Apartament Cișmigiu", "https://x/y")).toBe(
-      "Bună ziua! Documentul pentru Apartament Cișmigiu îl puteți completa și semna aici: https://x/y",
-    );
+  it("names only the document type, with the pronoun and participle that agree with it", () => {
+    expect(whatsappMessage("fisa_vizionare", "https://x/y")).toBe("Bună ziua! Fișa de vizionare o puteți completa și semna aici: https://x/y");
+    expect(whatsappMessage("rezervare_vanzare", "L")).toBe("Bună ziua! Rezervare vânzare o puteți completa și semna aici: L");
+    expect(whatsappMessage("rezervare_inchiriere", "L")).toBe("Bună ziua! Rezervare închiriere o puteți completa și semna aici: L");
+    expect(whatsappMessage("contract_proprietar", "L")).toBe("Bună ziua! Contract proprietar îl puteți completa și semna aici: L");
+  });
+  it("offers the signed copy for download", () => {
+    expect(whatsappMessage("rezervare_vanzare", "L", true)).toBe("Bună ziua! Rezervare vânzare semnată o puteți descărca aici: L");
+    expect(whatsappMessage("contract_proprietar", "L", true)).toBe("Bună ziua! Contract proprietar semnat îl puteți descărca aici: L");
   });
 });
