@@ -12,17 +12,17 @@ export function whatsappLink(phone: string | undefined, text: string): string {
 
 export const signerUrl = (token: string, kind: DocKind): string => `${site.url}/semneaza/${SIGN_PAGES[kind].slug}/?t=${token}`;
 
-/** The document's name in the WhatsApp message, with the pronoun and "signed" that agree with it. */
-const MESSAGE_NAME: Record<DocKind, { name: string; it: string; signed: string }> = {
-  fisa_vizionare: { name: "Fișa de vizionare", it: "o", signed: "semnată" },
-  rezervare_vanzare: { name: "Rezervare vânzare", it: "o", signed: "semnată" },
-  rezervare_inchiriere: { name: "Rezervare închiriere", it: "o", signed: "semnată" },
-  contract_proprietar: { name: "Contract proprietar", it: "îl", signed: "semnat" },
+/** How the WhatsApp message names each document: "<noun> pentru <what>". */
+const MESSAGE_NAME: Record<DocKind, { noun: string; what: string }> = {
+  fisa_vizionare: { noun: "Documentul", what: "fișa de vizionare" },
+  rezervare_vanzare: { noun: "Contractul", what: "rezervare vânzare" },
+  rezervare_inchiriere: { noun: "Contractul", what: "rezervare închiriere" },
+  contract_proprietar: { noun: "Contractul", what: "proprietar" },
 };
 
 export const whatsappMessage = (kind: DocKind, link: string, download = false): string => {
-  const { name, it, signed } = MESSAGE_NAME[kind];
+  const { noun, what } = MESSAGE_NAME[kind];
   return download
-    ? `Bună ziua! ${name} ${signed} ${it} puteți descărca aici: ${link}`
-    : `Bună ziua! ${name} ${it} puteți completa și semna aici: ${link}`;
+    ? `Bună ziua! ${noun} semnat pentru ${what} îl puteți descărca aici: ${link}`
+    : `Bună ziua! ${noun} pentru ${what} îl puteți semna aici: ${link}`;
 };
