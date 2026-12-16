@@ -171,7 +171,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           {created.links.map((l) => (
-            <LinkCard key={l.role} kind={created.kind} role={l.role} token={l.token} expiresAt={l.expiresAt} propertyTitle={created.title} phone={l.role === "client" ? created.clientPhone : l.role === "proprietar" ? created.ownerPhone : undefined} />
+            <LinkCard key={l.role} kind={created.kind} role={l.role} token={l.token} expiresAt={l.expiresAt} phone={l.role === "client" ? created.clientPhone : l.role === "proprietar" ? created.ownerPhone : undefined} />
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
