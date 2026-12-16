@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T19:01:08.176Z",
+  "updatedAt": "2026-12-16T00:19:04.185Z",
   "properties": {
     "2805124": {
       "id": "2805124",
@@ -2890,7 +2890,7 @@
     },
     "3516840": {
       "id": "3516840",
-      "listed": true,
+      "listed": false,
       "sourceUrl": "https://www.trimbitasu-estate.ro/apartament-3-camere-de-vanzare-militari-bucuresti-cp3516840/",
       "sourceTitle": "MIlitari Residence - Ilie Petre 3 Camere Bloc 2024 4/5",
       "kind": "apartament",
@@ -2927,7 +2927,8 @@
           "3257960/57912644-d9e4-4e54-a6db-aabdfd935735.jpg",
           "3257960/ec9aac63-d131-4164-abd4-d4a16db931bb.jpg"
         ]
-      }
+      },
+      "goneAt": "2026-12-16"
     },
     "3516885": {
       "id": "3516885",
