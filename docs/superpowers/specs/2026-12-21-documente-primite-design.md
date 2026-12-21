@@ -9,7 +9,7 @@ Vlad needs the seller's papers in one place. Today they arrive on WhatsApp, mixe
 3. He gets a link with a WhatsApp button, shown once. A new link can be made at any time; it cancels the old one.
 4. On the request's page he sees each paper as received or missing. He downloads files, deletes one, or deletes the whole request.
 
-Default list for a sale: act de proprietate, extras de carte funciară, documentație cadastrală, certificat de performanță energetică, certificat de atestare fiscală, adeverință de la asociația de proprietari, act de identitate. For a rental: act de proprietate, certificat de performanță energetică, act de identitate.
+Default list for a sale: act de proprietate, extras de carte funciară, documentație cadastrală, certificat de performanță energetică, certificat de atestare fiscală, adeverință de la asociația de proprietari, ultimele chitanțe la utilități și întreținere, poliță PAD, act de identitate. For a rental: act de proprietate, certificat de performanță energetică, ultimele chitanțe la utilități și întreținere, poliță PAD, act de identitate.
 
 ## What the owner sees
 

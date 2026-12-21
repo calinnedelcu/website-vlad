@@ -114,7 +114,7 @@ export function NewCollectionForm() {
         </div>
         <label className="text-ink-soft block text-sm">
           Câte unul pe rând; adaugi sau ștergi ce vrei
-          <textarea className={INPUT} rows={8} value={list} onChange={(e) => setList(e.target.value)} />
+          <textarea className={INPUT} rows={10} value={list} onChange={(e) => setList(e.target.value)} />
         </label>
       </fieldset>
       {error && (
