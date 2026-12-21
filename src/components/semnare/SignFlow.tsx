@@ -16,6 +16,7 @@ import {
 import { canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
 import { signerFieldsSchema } from "../../lib/documente/schema";
 import { FileMismatchError, saveBytes, TemplateVersionError, toPdfInput, verifyOriginal, VERSION_MESSAGE } from "../../lib/pdf/input";
+import { formatSize } from "../../lib/size";
 import { DocumentView } from "./DocumentView";
 import { SignatureCanvas, type SignatureValue } from "./SignatureCanvas";
 import { signatureOk } from "./signature";
@@ -64,9 +65,6 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
     </div>
   );
 }
-
-const formatSize = (bytes: number): string =>
-  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

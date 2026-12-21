@@ -1,18 +1,19 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { listDocuments, listRequests } from "../../lib/api";
+import { listCollections, listDocuments, listRequests } from "../../lib/api";
 import type { DocKind } from "../../lib/documente";
 import { useAdmin } from "./AdminShell";
+import { CollectionList } from "./CollectionList";
 import { DocumentList } from "./DocumentList";
 import { ExportButton } from "./ExportButton";
 import { RequestList } from "./RequestList";
-import { filterDocs, filterRequests } from "./state";
+import { filterDocs, filterRequests, matches } from "./state";
 import { Tabs, type Tab } from "./Tabs";
 import { INPUT } from "./ui";
 import { useLoad } from "./useLoad";
 
-type TabKey = "cereri" | DocKind;
+type TabKey = "cereri" | "acte" | DocKind;
 const TABS: { key: TabKey; label: string }[] = [
   { key: "cereri", label: "Cereri" },
   { key: "rezervare_vanzare", label: "Rezervări vânzare" },
@@ -20,6 +21,7 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "contract_inchiriere", label: "Contracte închiriere" },
   { key: "fisa_vizionare", label: "Fișe vizionare" },
   { key: "contract_proprietar", label: "Contracte proprietari" },
+  { key: "acte", label: "Documente primite" },
 ];
 
 export function AdminHome() {
@@ -28,14 +30,17 @@ export function AdminHome() {
   const [q, setQ] = useState("");
   const loadRequests = useCallback(() => listRequests(), []);
   const loadDocs = useCallback(() => listDocuments(), []);
+  const loadCollections = useCallback(() => listCollections(), []);
   const requests = useLoad(loadRequests);
   const docs = useLoad(loadDocs);
+  const collections = useLoad(loadCollections);
 
   const tabs: Tab<TabKey>[] = TABS.map((t) => ({
     ...t,
-    count: t.key === "cereri" ? requests.data?.length : docs.data?.filter((d) => d.kind === t.key).length,
+    count: t.key === "cereri" ? requests.data?.length : t.key === "acte" ? collections.data?.length : docs.data?.filter((d) => d.kind === t.key).length,
   }));
-  const error = requests.error ?? docs.error;
+  // The papers have their own error, so a Worker without them leaves the other tabs clean.
+  const error = tab === "acte" ? collections.error : (requests.error ?? docs.error);
 
   return (
     <div className="space-y-6">
@@ -56,6 +61,12 @@ export function AdminHome() {
       {tab === "cereri" ? (
         requests.data ? (
           <RequestList rows={filterRequests(requests.data, q)} onChange={() => { requests.reload(); docs.reload(); }} fail={fail} />
+        ) : (
+          !error && <p role="status">Se încarcă…</p>
+        )
+      ) : tab === "acte" ? (
+        collections.data ? (
+          <CollectionList rows={collections.data.filter((c) => matches(q, c.personName, c.propertyTitle))} />
         ) : (
           !error && <p role="status">Se încarcă…</p>
         )

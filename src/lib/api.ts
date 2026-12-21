@@ -7,6 +7,7 @@ import type {
   RequestStatus,
   SignerState,
 } from "./documente/api-types";
+import type { CollectedFile, CollectionDetail, CollectionSummary, UploadInfo } from "./colectare";
 import type { DocKind, SignerRole } from "./documente";
 
 const raw = process.env.NEXT_PUBLIC_API_URL;
@@ -171,6 +172,42 @@ export async function getSignatureFile(key: string): Promise<Uint8Array> {
   const res = await send(`/admin/files/${enc(key)}`, { admin: true });
   return new Uint8Array(await res.arrayBuffer());
 }
+
+// ---- Requests for papers -----------------------------------------------------
+
+export interface CollectionLink {
+  id: string;
+  token: string;
+  expiresAt: string;
+}
+export interface CreateCollectionInput {
+  propertySlug?: string;
+  propertyTitle: string;
+  personName?: string;
+  phone?: string;
+  items: string[];
+}
+export const createCollection = (input: CreateCollectionInput) =>
+  call<CollectionLink>("/admin/collections", { method: "POST", body: input, admin: true });
+export const listCollections = () =>
+  call<{ collections: CollectionSummary[] }>("/admin/collections", { admin: true }).then((r) => r.collections);
+export const getCollection = (id: string) => call<CollectionDetail>(`/admin/collections/${enc(id)}`, { admin: true });
+export const regenerateCollection = (id: string) =>
+  call<CollectionLink>(`/admin/collections/${enc(id)}/regenerate`, { method: "POST", admin: true });
+export const deleteCollection = (id: string) => call<void>(`/admin/collections/${enc(id)}`, { method: "DELETE", admin: true });
+export async function getCollectedFile(id: string, fileId: string): Promise<Uint8Array> {
+  const res = await send(`/admin/collections/${enc(id)}/files/${enc(fileId)}`, { admin: true });
+  return new Uint8Array(await res.arrayBuffer());
+}
+export const deleteCollectedFile = (id: string, fileId: string) =>
+  call<void>(`/admin/collections/${enc(id)}/files/${enc(fileId)}`, { method: "DELETE", admin: true });
+
+/** The owner's side: the token from the link stands in for a login. */
+export const getUpload = (token: string) => call<UploadInfo>(`/upload/${enc(token)}`);
+export const sendUpload = (token: string, item: number, bytes: Uint8Array, contentType: string) =>
+  call<CollectedFile>(`/upload/${enc(token)}/files?item=${item}`, { method: "POST", raw: { bytes, contentType } });
+export const removeUpload = (token: string, fileId: string) =>
+  call<void>(`/upload/${enc(token)}/files/${enc(fileId)}`, { method: "DELETE" });
 
 // ---- Signer (token in the path) -------------------------------------------
 

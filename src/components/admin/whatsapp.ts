@@ -12,6 +12,9 @@ export function whatsappLink(phone: string | undefined, text: string): string {
 
 export const signerUrl = (token: string, kind: DocKind): string => `${site.url}/semneaza/${SIGN_PAGES[kind].slug}/?t=${token}`;
 
+export const uploadUrl = (token: string): string => `${site.url}/trimite-acte/?t=${token}`;
+export const uploadMessage = (link: string): string => `Bună ziua! Documentele pentru proprietate le puteți trimite aici, direct din telefon: ${link}`;
+
 /** How the WhatsApp message names each document: "<noun> pentru <what>". */
 const MESSAGE_NAME: Record<DocKind, { noun: string; what: string }> = {
   fisa_vizionare: { noun: "Documentul", what: "fișa de vizionare" },

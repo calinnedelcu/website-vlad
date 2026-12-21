@@ -99,6 +99,12 @@ await card("public/og-semneaza.jpg", {
   headline: "Semnează online",
   taglineText: "Citește documentul și semnează cu degetul.",
 });
+/** The link an owner gets for uploading papers (src/app/trimite-acte/page.tsx). */
+await card("public/og-trimite-acte.jpg", {
+  eyebrowText: "VLAD NEDELCU · TRÎMBIȚAȘU ESTATE",
+  headline: "Trimite documentele",
+  taglineText: "Fotografiază-le și trimite-le din telefon.",
+});
 /** One card per document kind. Keep in step with SIGN_PAGES in src/lib/semnare-pagini.ts (a test checks every image exists). */
 for (const [slug, title] of [
   ["fisa-vizionare", "Fișa de vizionare"],

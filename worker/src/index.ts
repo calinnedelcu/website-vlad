@@ -1,5 +1,6 @@
 import { error, HttpError, withCors } from "./http";
 import { adminRoute } from "./routes/admin";
+import { uploadRoute } from "./routes/collections";
 import { createRequest } from "./routes/requests";
 import { getSign, getSignDocument, getSignFile, postSign } from "./routes/sign";
 
@@ -18,6 +19,7 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     return createRequest(req, env);
   }
   if (url.pathname.startsWith("/admin/")) return adminRoute(req, env, url);
+  if (url.pathname.startsWith("/upload/")) return uploadRoute(req, env, url);
   if (url.pathname.startsWith("/sign/")) {
     const [token, sub, ...rest] = url.pathname.slice("/sign/".length).split("/");
     if (rest.length === 0 && sub === undefined) {
