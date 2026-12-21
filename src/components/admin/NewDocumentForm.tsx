@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { createDocument, listRequests, uploadContractFile, type SignerLink } from "../../lib/api";
 import { getTemplate, type DocKind } from "../../lib/documente";
+import { plataLaSemnare } from "../../lib/documente/chirie";
 import { dealFieldsSchema, signerFieldsSchema } from "../../lib/documente/schema";
 import { formatPrice, properties, type Property } from "../../lib/properties";
 import { useAdmin } from "./AdminShell";
@@ -15,10 +16,14 @@ import { PdfPicker } from "./PdfPicker";
 import { BUTTON, BUTTON_LINE, INPUT } from "./ui";
 import { useLoad } from "./useLoad";
 
-const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "fisa_vizionare", "contract_proprietar"];
+const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "fisa_vizionare", "contract_proprietar"];
 const WIDE = new Set(["adresa", "observatii", "iban", "titularCont", "sursaPlata"]);
 /** Suggestions for the payment source; Vlad can still type anything. */
 const SURSA_PLATA = ["surse proprii", "credit imobiliar", "parte din surse proprii, parte din credit imobiliar"];
+/** What the agency's Word contract has filled in; Vlad can change each. */
+const RENTAL_DEFAULTS: Record<string, string> = { durataLuni: "12", ziuaPlatii: "15", persoaneMax: "2" };
+/** Written by `plataLaSemnare`, not typed. */
+const RENTAL_COMPUTED = new Set(["chirieLitere", "plataLaSemnare"]);
 const OWNER_LABEL: Record<string, string> = { nume: "Numele proprietarului", telefon: "Telefonul proprietarului" };
 
 interface Created {
@@ -63,18 +68,22 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
   const [created, setCreated] = useState<Created | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [owner, setOwner] = useState({ nume: "", telefon: "" });
+  const [luniGarantie, setLuniGarantie] = useState(1);
+  const [ultimaLuna, setUltimaLuna] = useState(false);
 
   const template = getTemplate(kind);
+  const rental = kind === "contract_inchiriere";
+  const plata = rental ? plataLaSemnare({ chirie: deal.chirie ?? "", luniGarantie, ultimaLuna }) : null;
   const options = useMemo(() => propertiesForKind(kind, properties).filter((p) => matches(search, p.title, p.neighborhood)).slice(0, 8), [kind, search]);
 
   const changeKind = (k: DocKind) => {
     const keep = prop && propertiesForKind(k, [prop]).length ? prop : null;
     const keys = new Set(getTemplate(k).dealKeys);
-    const kept = Object.fromEntries(Object.entries(deal).filter(([key]) => keys.has(key) && key !== "pret" && key !== "chirie"));
+    const kept = Object.fromEntries(Object.entries(deal).filter(([key, v]) => v.trim() && keys.has(key) && key !== "pret" && key !== "chirie"));
     setKind(k);
     setFile(null); // the file input unmounts with the contract fieldset: never submit a file it no longer shows
     setProp(keep);
-    setDeal({ ...kept, ...prefillDeal(k, keep) });
+    setDeal({ ...(k === "contract_inchiriere" ? RENTAL_DEFAULTS : {}), ...kept, ...prefillDeal(k, keep) });
   };
   const choose = (p: Property | null) => {
     setProp(p);
@@ -124,7 +133,9 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
     if (!propertyTitle) return setError("Alege proprietatea sau scrie titlul ei.");
     if (kind === "contract_proprietar") return submitContract();
     if (!deal.adresa?.trim()) return setError("Completează adresa exactă.");
+    if (rental && !plata) return setError("Scrie chiria lunară în euro, fără zecimale (de exemplu 800).");
     const values = Object.fromEntries(template.dealKeys.map((k) => [k, deal[k] ?? ""]));
+    Object.assign(values, plata?.deal);
     const parsed = dealFieldsSchema(kind).safeParse(values);
     if (!parsed.success) {
       const bad = String(parsed.error.issues[0]?.path[0] ?? "");
@@ -265,9 +276,9 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
       ) : (
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
           <legend className="text-ink-soft mb-3 text-sm">
-            {kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"} (doar adresa e obligatorie; ce lași gol rămâne gol în document, iar datele nu se mai pot modifica după creare)
+            {kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"} ({rental ? "toate sunt obligatorii, în afară de nr. contract; " : "doar adresa e obligatorie; ce lași gol rămâne gol în document, iar "}datele nu se mai pot modifica după creare)
           </legend>
-          {template.dealKeys.map((k) => (
+          {template.dealKeys.filter((k) => !(rental && RENTAL_COMPUTED.has(k))).map((k) => (
             <label key={k} className={`text-ink-soft text-sm ${WIDE.has(k) ? "sm:col-span-2" : ""}`}>
               {dealLabel(k)}
               {k === "observatii" ? (
@@ -282,6 +293,30 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
               )}
             </label>
           ))}
+          {rental && (
+            <>
+              <label className="text-ink-soft text-sm">
+                Garanția
+                <select className={INPUT} value={luniGarantie} onChange={(e) => setLuniGarantie(Number(e.target.value))}>
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? "1 lună de chirie" : `${n} luni de chirie`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-ink flex items-center gap-3 self-end py-3 text-sm">
+                <input type="checkbox" className="size-5 shrink-0" checked={ultimaLuna} onChange={(e) => setUltimaLuna(e.target.checked)} />
+                Ultima lună plătită în avans
+              </label>
+              <div className="border-line border p-4 text-sm sm:col-span-2" aria-live="polite">
+                <p className="text-ink font-medium">
+                  {plata ? `De plată la semnare: ${plata.total} euro` : "Scrie chiria lunară ca să apară totalul de la semnare."}
+                </p>
+                {plata && <p className="text-ink-soft mt-2">3.2 Chiriasul va achita la semnarea contractului {plata.deal.plataLaSemnare}</p>}
+              </div>
+            </>
+          )}
           <datalist id="sursa-plata">
             {SURSA_PLATA.map((s) => (
               <option key={s} value={s} />

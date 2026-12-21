@@ -8,5 +8,6 @@ export const SIGN_PAGES: Record<DocKind, { slug: string; title: string }> = {
   fisa_vizionare: { slug: "fisa-vizionare", title: "Fișa de vizionare" },
   rezervare_vanzare: { slug: "rezervare-vanzare", title: "Rezervare de vânzare" },
   rezervare_inchiriere: { slug: "rezervare-inchiriere", title: "Rezervare de închiriere" },
+  contract_inchiriere: { slug: "contract-inchiriere", title: "Contract de închiriere" },
   contract_proprietar: { slug: "contract-proprietar", title: "Contract cu proprietarul" },
 };

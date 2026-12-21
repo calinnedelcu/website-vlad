@@ -28,6 +28,7 @@ describe("signerUrl / whatsappMessage", () => {
     expect(whatsappMessage("fisa_vizionare", "https://x/y")).toBe("Bună ziua! Documentul pentru fișa de vizionare îl puteți semna aici: https://x/y");
     expect(whatsappMessage("rezervare_vanzare", "L")).toBe("Bună ziua! Contractul pentru rezervare vânzare îl puteți semna aici: L");
     expect(whatsappMessage("rezervare_inchiriere", "L")).toBe("Bună ziua! Contractul pentru rezervare închiriere îl puteți semna aici: L");
+    expect(whatsappMessage("contract_inchiriere", "L")).toBe("Bună ziua! Contractul pentru închiriere îl puteți semna aici: L");
     expect(whatsappMessage("contract_proprietar", "L")).toBe("Bună ziua! Contractul pentru proprietar îl puteți semna aici: L");
   });
   it("offers the signed copy for download", () => {

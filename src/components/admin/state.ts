@@ -46,6 +46,12 @@ export const DEAL_LABEL: Record<string, string> = {
   despagubireLitere: "Despăgubire, în litere",
   dataPrelungire: "Data prelungirii",
   observatii: "Observații",
+  dataContract: "Data contractului",
+  dataSfarsit: "Data la care se termină",
+  dataPredare: "Data preluării de către chiriaș",
+  ziuaPlatii: "Ziua din lună până la care se plătește chiria",
+  plataLaSemnare: "Plata la semnare (clauza 3.2)",
+  persoaneMax: "Numărul maxim de persoane",
   fileSha256: "Amprenta SHA-256 a fișierului",
   fileSize: "Dimensiunea fișierului (octeți)",
 };

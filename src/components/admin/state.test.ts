@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../lib/api";
 import type { DocSummary, RequestRow } from "../../lib/documente/api-types";
+import { getTemplate } from "../../lib/documente";
 import {
+  dealLabel,
   docBadges,
   filterDocs,
   filterRequests,
@@ -97,6 +99,13 @@ describe("property picker", () => {
     expect(prefillDeal("rezervare_vanzare", list[2])).toEqual({});
     expect(prefillDeal("fisa_vizionare", list[0])).toEqual({});
     expect(prefillDeal("rezervare_vanzare", null)).toEqual({});
+  });
+  it("a rental contract offers rentals and takes the rent from the portfolio", () => {
+    expect(propertiesForKind("contract_inchiriere", list).map((p) => p.slug)).toEqual(["b"]);
+    expect(prefillDeal("contract_inchiriere", list[1])).toEqual({ chirie: "900" });
+  });
+  it("every rental contract field has a label", () => {
+    for (const k of getTemplate("contract_inchiriere").dealKeys) expect(dealLabel(k)).not.toBe(k);
   });
   it("maps a request to a kind from its type and the property's deal", () => {
     expect(kindForRequest("vizionare", "vanzare")).toBe("fisa_vizionare");

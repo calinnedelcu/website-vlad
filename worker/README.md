@@ -163,3 +163,13 @@ Rulează pașii 1 și 2 unul după altul, fără ca cineva să semneze sau să c
    4. Fișierul servit e tot cel bun: `curl -s -o primit.pdf -w '%{http_code}\n' "$API/sign/$T/file"` dă `200` și `cmp contract.pdf primit.pdf` nu afișează nimic. Dacă la creare încărcarea nu reușise, răspunsul e `404` (`fisier_lipsa`): nu există niciun obiect.
    5. Fișierul bun: aceeași comandă de la 3 cu `@contract.pdf` dă `200` și `{"ok":true}`.
    6. Șterge documentul de probă din admin („Șterge definitiv") și fișierele `gresit.pdf` și `primit.pdf`.
+
+## 10. Lansarea contractului de închiriere (după merge)
+
+Migrarea `0003_contract_inchiriere.sql` adaugă tipul `contract_inchiriere` în lista permisă pe `documents`. Urmează pașii 1-6 din secțiunea 9, cu trei diferențe:
+
+- la repetiția locală trebuie să apară doar `0003_contract_inchiriere.sql`;
+- după migrare, definiția tabelului `documents` arată `contract_inchiriere`;
+- **dacă migrarea dă eroare, nu rula `npm run deploy`**.
+
+Până la migrare și deploy, crearea unui contract de închiriere din admin dă eroare, iar restul merge ca înainte. De aceea, migrarea și deploy-ul Worker-ului se fac înainte de merge sau imediat după.
