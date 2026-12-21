@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { createDocument, listRequests, uploadContractFile, type SignerLink } from "../../lib/api";
 import { getTemplate, type DocKind } from "../../lib/documente";
-import { plataLaSemnare } from "../../lib/documente/chirie";
+import { euro, plataLaSemnare } from "../../lib/documente/chirie";
 import { dealFieldsSchema, signerFieldsSchema } from "../../lib/documente/schema";
 import { formatPrice, properties, type Property } from "../../lib/properties";
 import { useAdmin } from "./AdminShell";
@@ -311,7 +311,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
               </label>
               <div className="border-line border p-4 text-sm sm:col-span-2" aria-live="polite">
                 <p className="text-ink font-medium">
-                  {plata ? `De plată la semnare: ${plata.total} euro` : "Scrie chiria lunară ca să apară totalul de la semnare."}
+                  {plata ? `De plată la semnare: ${euro(plata.total)} euro` : "Scrie chiria lunară ca să apară totalul de la semnare."}
                 </p>
                 {plata && <p className="text-ink-soft mt-2">3.2 Chiriasul va achita la semnarea contractului {plata.deal.plataLaSemnare}</p>}
               </div>

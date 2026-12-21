@@ -33,7 +33,8 @@ export function parseEuro(s: string): number | null {
   return Number(t.replace(/[. ]/g, "")) || null;
 }
 
-const euro = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, ".");
+/** "1.600" */
+export const euro = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, ".");
 
 /** The rent fields and clause 3.2 of the rental contract: first month, guarantee and, if chosen, the last month in advance. */
 export function plataLaSemnare(o: { chirie: string; luniGarantie: number; ultimaLuna: boolean }): { total: number; deal: Record<"chirie" | "chirieLitere" | "plataLaSemnare", string> } | null {
