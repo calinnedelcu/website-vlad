@@ -54,9 +54,17 @@ export const DEFAULT_ITEMS = {
     "Certificat de performanță energetică",
     "Certificat de atestare fiscală",
     "Adeverință de la asociația de proprietari",
+    "Ultimele chitanțe la utilități și întreținere",
+    "Poliță PAD",
     "Act de identitate",
   ],
-  inchiriere: ["Act de proprietate", "Certificat de performanță energetică", "Act de identitate"],
+  inchiriere: [
+    "Act de proprietate",
+    "Certificat de performanță energetică",
+    "Ultimele chitanțe la utilități și întreținere",
+    "Poliță PAD",
+    "Act de identitate",
+  ],
 } as const;
 
 /** One paper per line: trimmed, no empty lines, no repeats. */
