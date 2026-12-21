@@ -279,7 +279,7 @@ export async function regenerateLink(env: Env, id: string, role: string): Promis
 }
 
 /** Deletes every object under `prefix` (also ones no row points to), page by page. */
-async function sweepPrefix(env: Env, prefix: string): Promise<void> {
+export async function sweepPrefix(env: Env, prefix: string): Promise<void> {
   let cursor: string | undefined;
   do {
     const page = await env.FILES.list({ prefix, cursor });

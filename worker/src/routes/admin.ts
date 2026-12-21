@@ -12,6 +12,7 @@ import {
   regenerateLink,
   uploadContractFile,
 } from "./admin-documents";
+import { adminCollections } from "./collections";
 import { loadAgencyLink, signAs } from "./sign";
 
 type Row = Record<string, string | null>;
@@ -102,6 +103,7 @@ export async function adminRoute(req: Request, env: Env, url: URL): Promise<Resp
       return notAllowed();
     }
   }
+  if (seg[0] === "collections") return adminCollections(req, env, seg.slice(1));
   if (seg[0] === "documents") {
     if (seg.length === 1) {
       if (m === "POST") return createDocument(req, env);
