@@ -180,6 +180,6 @@ Migrarea `0004_documente_primite.sql` creează două tabele noi, `collections` �
 
 1. **Migrare**: `npx wrangler d1 migrations apply vlad-semnare --remote`. Trebuie să apară doar `0004_documente_primite.sql`. **Dacă dă eroare, nu rula `npm run deploy`.**
 2. **Deploy**: `npm run deploy`.
-3. **Probă**: în admin, la „Documente primite", creează o cerere, trimite o poză și un PDF de pe telefon, descarcă-le din admin, apoi șterge cererea cu „Șterge definitiv".
+3. **Probă**: în admin, la „Documente primite", creează o cerere și trimite prin link: o poză făcută pe loc cu un iPhone, una cu un Android, un PDF și un fișier de peste 10 MB. Descarcă-le și deschide-le din admin, apoi șterge cererea cu „Șterge definitiv". Dacă poza de pe iPhone e refuzată (HEIC) sau fișierul mare dă eroare, nu folosi încă funcția cu clienți: codul de încărcare din `collections.ts` trebuie ajustat.
 
 Până la migrare și deploy, tabul „Documente primite" arată o eroare, iar restul merge ca înainte.
