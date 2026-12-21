@@ -79,7 +79,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
   const changeKind = (k: DocKind) => {
     const keep = prop && propertiesForKind(k, [prop]).length ? prop : null;
     const keys = new Set(getTemplate(k).dealKeys);
-    const kept = Object.fromEntries(Object.entries(deal).filter(([key, v]) => v.trim() && keys.has(key) && key !== "pret" && key !== "chirie"));
+    const kept = Object.fromEntries(Object.entries(deal).filter(([key, v]) => v.trim() && v !== (rental ? RENTAL_DEFAULTS[key] : undefined) && keys.has(key) && key !== "pret" && key !== "chirie"));
     setKind(k);
     setFile(null); // the file input unmounts with the contract fieldset: never submit a file it no longer shows
     setProp(keep);

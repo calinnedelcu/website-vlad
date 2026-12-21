@@ -626,7 +626,7 @@ describe("contract_proprietar", () => {
 
 describe("contract_inchiriere", () => {
   const template = getTemplate("contract_inchiriere");
-  const rent = { ...Object.fromEntries(template.dealKeys.map((k) => [k, `val-${k}`])), plataLaSemnare: "suma ".repeat(120).trim() };
+  const rent = { ...Object.fromEntries(template.dealKeys.map((k) => [k, `val-${k}`])), chirie: "800", durataLuni: "12", ziuaPlatii: "15", persoaneMax: "2", plataLaSemnare: "suma ".repeat(120).trim() };
   const create = (d: Record<string, string>) =>
     admin("POST", "/admin/documents", { kind: "contract_inchiriere", propertyTitle: "Garsonieră", deal: d });
 
