@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { createDocument, listRequests, uploadContractFile, type SignerLink } from "../../lib/api";
 import { getTemplate, type DocKind } from "../../lib/documente";
 import { euro, plataLaSemnare } from "../../lib/documente/chirie";
 import { dealFieldsSchema, signerFieldsSchema } from "../../lib/documente/schema";
-import { formatPrice, properties, type Property } from "../../lib/properties";
+import { properties } from "../../lib/properties";
 import { useAdmin } from "./AdminShell";
 import { checkContractFile, readFile } from "./contractFile";
 import { LinkCard } from "./LinkCard";
-import { dealLabel, KIND_LABEL, kindForRequest, matches, prefillDeal, propertiesForKind } from "./state";
+import { dealLabel, KIND_LABEL, kindForRequest, prefillDeal, propertiesForKind } from "./state";
 import { PdfPicker } from "./PdfPicker";
+import { PropertyPicker, pickedTitle, type PickedProperty } from "./PropertyPicker";
 import { BUTTON, BUTTON_LINE, INPUT } from "./ui";
 import { useLoad } from "./useLoad";
 
@@ -58,10 +59,12 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
   const initialProp = request ? (properties.find((p) => p.slug === request.propertySlug) ?? null) : null;
   const initialKind: DocKind = request ? kindForRequest(request.kind, initialProp?.deal) : "rezervare_vanzare";
   const [kind, setKind] = useState<DocKind>(initialKind);
-  const [prop, setProp] = useState<Property | null>(initialProp);
-  const [custom, setCustom] = useState<boolean>(() => !!request && !initialProp);
-  const [customTitle, setCustomTitle] = useState(request && !initialProp ? request.propertyTitle : "");
-  const [search, setSearch] = useState("");
+  const [picked, setPicked] = useState<PickedProperty>(() => ({
+    prop: initialProp,
+    custom: !!request && !initialProp,
+    customTitle: request && !initialProp ? request.propertyTitle : "",
+  }));
+  const { prop, custom } = picked;
   const [deal, setDeal] = useState<Record<string, string>>(() => prefillDeal(initialKind, initialProp));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +77,6 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
   const template = getTemplate(kind);
   const rental = kind === "contract_inchiriere";
   const plata = rental ? plataLaSemnare({ chirie: deal.chirie ?? "", luniGarantie, ultimaLuna }) : null;
-  const options = useMemo(() => propertiesForKind(kind, properties).filter((p) => matches(search, p.title, p.neighborhood)).slice(0, 8), [kind, search]);
 
   const changeKind = (k: DocKind) => {
     const keep = prop && propertiesForKind(k, [prop]).length ? prop : null;
@@ -82,17 +84,15 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
     const kept = Object.fromEntries(Object.entries(deal).filter(([key, v]) => v.trim() && v !== (rental ? RENTAL_DEFAULTS[key] : undefined) && keys.has(key) && key !== "pret" && key !== "chirie"));
     setKind(k);
     setFile(null); // the file input unmounts with the contract fieldset: never submit a file it no longer shows
-    setProp(keep);
+    setPicked((v) => ({ ...v, prop: keep }));
     setDeal({ ...(k === "contract_inchiriere" ? RENTAL_DEFAULTS : {}), ...kept, ...prefillDeal(k, keep) });
   };
-  const choose = (p: Property | null) => {
-    setProp(p);
-    setCustom(false);
-    setSearch("");
-    setDeal((d) => ({ ...d, ...prefillDeal(kind, p) }));
+  const pick = (v: PickedProperty) => {
+    setPicked(v);
+    if (v.prop && v.prop !== prop) setDeal((d) => ({ ...d, ...prefillDeal(kind, v.prop) }));
   };
 
-  const propertyTitle = custom ? customTitle.trim() : (prop?.title ?? "");
+  const propertyTitle = pickedTitle(picked);
 
   const submitContract = async () => {
     if (!file) return setError("Alege fișierul PDF al contractului.");
@@ -218,47 +218,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
         </div>
       </fieldset>
 
-      <fieldset className="space-y-3">
-        <legend className="text-ink-soft text-sm">Proprietatea</legend>
-        {(prop || custom) && (
-          <p className="text-ink flex flex-wrap items-center gap-3">
-            <strong>{propertyTitle || "Altă proprietate"}</strong>
-            {prop && <span className="text-muted text-sm">{formatPrice(prop.price)}</span>}
-            <button type="button" className="text-sm underline underline-offset-4" onClick={() => { setProp(null); setCustom(false); }}>
-              Schimbă
-            </button>
-          </p>
-        )}
-        {custom && (
-          <label className="text-ink-soft block text-sm">
-            Titlul proprietății
-            <input className={INPUT} value={customTitle} onChange={(e) => setCustomTitle(e.target.value)} />
-          </label>
-        )}
-        {!prop && !custom && (
-          <>
-            <label className="text-ink-soft block text-sm">
-              Caută în portofoliu
-              <input className={INPUT} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </label>
-            <ul className="divide-line border-line divide-y border">
-              {options.map((p) => (
-                <li key={p.slug}>
-                  <button type="button" className="hover:bg-paper-deep/40 flex w-full justify-between gap-4 px-3 py-3 text-left text-sm" onClick={() => choose(p)}>
-                    <span className="text-ink">{p.title}</span>
-                    <span className="text-muted shrink-0">{formatPrice(p.price)}</span>
-                  </button>
-                </li>
-              ))}
-              <li>
-                <button type="button" className="hover:bg-paper-deep/40 w-full px-3 py-3 text-left text-sm" onClick={() => setCustom(true)}>
-                  Altă proprietate (scrii tu titlul)
-                </button>
-              </li>
-            </ul>
-          </>
-        )}
-      </fieldset>
+      <PropertyPicker list={propertiesForKind(kind, properties)} value={picked} onChange={pick} />
 
       {kind === "contract_proprietar" ? (
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">

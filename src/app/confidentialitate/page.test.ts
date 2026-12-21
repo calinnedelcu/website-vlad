@@ -54,3 +54,14 @@ describe("privacy page", () => {
     expect(text).toContain("La rezervări, la contractul de închiriere și la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii");
   });
 });
+
+describe("papers sent through a link", () => {
+  it("are covered: data, legal basis and retention", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
+    const page = (await import("./page")).default;
+    const text = renderToStaticMarkup(createElement(page)).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("Documentele trimise prin link: pozele și PDF-urile");
+    expect(text).toContain("documentele trimise prin link: verificarea și pregătirea tranzacției pe care ai cerut-o (lit. b)");
+    expect(text).toContain("Documentele trimise prin link: 5 ani de la data tranzacției");
+  });
+});

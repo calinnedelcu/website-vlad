@@ -173,3 +173,13 @@ Migrarea `0003_contract_inchiriere.sql` adaugă tipul `contract_inchiriere` în 
 - **dacă migrarea dă eroare, nu rula `npm run deploy`**.
 
 Până la migrare și deploy, crearea unui contract de închiriere din admin dă eroare, iar restul merge ca înainte. De aceea, migrarea și deploy-ul Worker-ului se fac imediat după merge.
+
+## 11. Lansarea documentelor primite (după merge)
+
+Migrarea `0004_documente_primite.sql` creează două tabele noi, `collections` și `collection_files`, și nu atinge tabelele existente. Fă întâi backupul de la secțiunea 9, pasul 2, apoi, din `worker/`:
+
+1. **Migrare**: `npx wrangler d1 migrations apply vlad-semnare --remote`. Trebuie să apară doar `0004_documente_primite.sql`. **Dacă dă eroare, nu rula `npm run deploy`.**
+2. **Deploy**: `npm run deploy`.
+3. **Probă**: în admin, la „Documente primite", creează o cerere, trimite o poză și un PDF de pe telefon, descarcă-le din admin, apoi șterge cererea cu „Șterge definitiv".
+
+Până la migrare și deploy, tabul „Documente primite" arată o eroare, iar restul merge ca înainte.

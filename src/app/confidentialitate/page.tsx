@@ -62,6 +62,12 @@ export default function ConfidentialitatePage() {
             rezervarea de vânzare, plus fișierul contractului încărcat de agenție. Fișierul poate conține CNP-ul și datele
             actului de identitate, scrise de agenție. Îl văd doar părțile contractului și agenția.
           </p>
+          <p>
+            <strong>Documentele trimise prin link</strong>: pozele și PDF-urile pe care le încarci la cererea agenției, de
+            exemplu actul de proprietate, extrasul de carte funciară sau actul de identitate, cu datele personale din ele,
+            și momentul trimiterii. Dacă le scrie agenția în cerere, păstrăm și numele și telefonul tău. Fișierele le vede
+            doar agenția.
+          </p>
         </Section>
 
         <Section title="De ce le folosim și pe ce temei">
@@ -86,6 +92,10 @@ export default function ConfidentialitatePage() {
             <li>
               <strong>rezervarea și contractul de închiriere</strong>: încheierea contractului (lit. b); când chiria lunară este de cel
               puțin 10.000 de euro, și obligația legală din Legea nr. 129/2019 (lit. c);
+            </li>
+            <li>
+              <strong>documentele trimise prin link</strong>: verificarea și pregătirea tranzacției pe care ai cerut-o
+              (lit. b); la vânzare, și obligația legală din Legea nr. 129/2019 (lit. c);
             </li>
             <li>
               <strong>fișa de vizionare</strong>: acordul pe care îl dai când o semnezi (lit. a), pentru scopurile scrise în
@@ -117,6 +127,10 @@ export default function ConfidentialitatePage() {
             <li>
               <strong>Contractele cu proprietarii</strong>: 5 ani de la încetarea contractului cu agenția, cu aceeași regulă
               din art. 21 din Legea nr. 129/2019 ca la rezervări.
+            </li>
+            <li>
+              <strong>Documentele trimise prin link</strong>: 5 ani de la data tranzacției, cu aceeași regulă ca la
+              rezervări. Dacă tranzacția nu are loc, 6 luni de la trimitere.
             </li>
             <li>
               <strong>Fișele de vizionare</strong>: 3 ani de la vizionare, cât durează în general dreptul de a face o

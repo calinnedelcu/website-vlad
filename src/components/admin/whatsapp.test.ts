@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signerUrl, whatsappLink, whatsappMessage } from "./whatsapp";
+import { signerUrl, uploadMessage, uploadUrl, whatsappLink, whatsappMessage } from "./whatsapp";
 
 describe("whatsappLink", () => {
   it("keeps only the digits of the phone", () => {
@@ -16,6 +16,13 @@ describe("whatsappLink", () => {
   });
   it("encodes diacritics and punctuation", () => {
     expect(whatsappLink(undefined, "Bună ziua! a&b")).toBe("https://wa.me/?text=Bun%C4%83%20ziua!%20a%26b");
+  });
+});
+
+describe("link for papers", () => {
+  it("has its own page and message", () => {
+    expect(uploadUrl("abc")).toBe("https://vlad-nedelcu.ro/trimite-acte/?t=abc");
+    expect(uploadMessage("L")).toBe("Bună ziua! Documentele pentru proprietate le puteți trimite aici, direct din telefon: L");
   });
 });
 

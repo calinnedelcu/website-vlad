@@ -11,7 +11,7 @@ export const dynamic = "force-static";
 
 /**
  * Tot site-ul public vrem să fie găsit; ascundem doar administrarea și paginile
- * de semnare (linkuri private, cu token în adresă). Rostul principal al
+ * de semnare și de trimis acte (linkuri private, cu token în adresă). Rostul principal al
  * fișierului rămâne să spună unde e sitemap-ul — altfel motorul îl găsește doar
  * dacă îl ghicește sau dacă i-l dai tu de mână în Search Console.
  *
@@ -20,7 +20,7 @@ export const dynamic = "force-static";
  */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/admin/", "/semneaza/"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin/", "/semneaza/", "/trimite-acte/"] },
     sitemap: `${site.url}/sitemap.xml`,
   };
 }
