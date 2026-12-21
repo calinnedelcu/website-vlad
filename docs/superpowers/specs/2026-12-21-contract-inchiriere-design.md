@@ -30,7 +30,7 @@ Not settled by the text: what happens to a prepaid last month if the tenant leav
 - **Uploading the filled Word file as PDF, like the owner contract:** exact layout, but Vlad would still fill it in by hand.
 - **A template with a computed payment clause:** needs the migration, but Vlad types the data once and the sums always add up. Rares approved this design in chat; he was not shown the other two.
 
-## Claude's calls, for Rares to check
+## For Rares to check
 
 - 1 to 6 months of guarantee; everything required except the contract number.
 - Defaults from the Word file: 12 months, the 15th, 2 persons.

@@ -1,6 +1,5 @@
 # Contract de închiriere Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Vlad creates a rental contract with a computed payment clause, signed by owner and tenant on the phone.
 
