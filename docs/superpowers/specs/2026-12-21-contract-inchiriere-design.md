@@ -17,9 +17,10 @@ The site signs rental reservations, but the rental contract itself is still fill
 ## Changes to the agency's text (to be approved by the agency)
 
 1. Clause 3.2 states how many months of rent the guarantee equals. When the last month is prepaid, it adds that the sum pays only the last month's rent and is not part of the guarantee.
-2. ID issue date and issuer are left out: the site asks for CNP and ID series and number, as in the reservations.
+2. The party lines ask for the same data as the reservations: citizenship is added, "CI" becomes "act de identitate", and the ID's issue date and issuer are left out.
 3. The address is one field instead of seven blanks, and "apartamentului nr." becomes "imobilului", so the contract also fits a house or an office.
 4. "Prezentul contract contine 7 file" is dropped; the PDF has its own page count.
+5. In 3.1, "(euro)" after the rent is replaced by the rent in words.
 
 Not settled by the text: what happens to a prepaid last month if the tenant leaves early. The agency decides.
 
@@ -27,7 +28,14 @@ Not settled by the text: what happens to a prepaid last month if the tenant leav
 
 - **Extra fields on the rental reservation:** no migration, but that is a different contract with other clauses.
 - **Uploading the filled Word file as PDF, like the owner contract:** exact layout, but Vlad would still fill it in by hand.
-- **A template with computed payment clause (chosen by Rares).**
+- **A template with a computed payment clause:** needs the migration, but Vlad types the data once and the sums always add up. Rares approved this design in chat; he was not shown the other two.
+
+## Claude's calls, for Rares to check
+
+- 1 to 6 months of guarantee; everything required except the contract number.
+- Defaults from the Word file: 12 months, the 15th, 2 persons.
+- The privacy page says rental contracts rest on art. 6(1)(b), plus Law 129/2019 from 10,000 euros a month, and are kept 5 years, as for rental reservations.
+- The PDF carries the agency letterhead on every page, like the site's other documents. The Word file has none.
 
 ## Non-goals
 

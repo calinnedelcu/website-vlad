@@ -172,4 +172,4 @@ Migrarea `0003_contract_inchiriere.sql` adaugă tipul `contract_inchiriere` în 
 - după migrare, definiția tabelului `documents` arată `contract_inchiriere`;
 - **dacă migrarea dă eroare, nu rula `npm run deploy`**.
 
-Până la migrare și deploy, crearea unui contract de închiriere din admin dă eroare, iar restul merge ca înainte. De aceea, migrarea și deploy-ul Worker-ului se fac înainte de merge sau imediat după.
+Până la migrare și deploy, crearea unui contract de închiriere din admin dă eroare, iar restul merge ca înainte. De aceea, migrarea și deploy-ul Worker-ului se fac imediat după merge.
