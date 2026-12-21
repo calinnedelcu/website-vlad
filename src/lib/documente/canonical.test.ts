@@ -106,6 +106,7 @@ describe("existing templates' text is unchanged", () => {
     "fisa_vizionare@1": { empty: "ee38193c2878b4837dde2dbdafd7671851d1cf95594ba87bf6511f98abc5d978", signed: "cb784183b90acba9884f0bc871eff39cead33af04e07e5c9cc596ef8415457eb" },
     "rezervare_vanzare@3": { empty: "cd695f621d7daa8f406f3fb61534eb7cd7ec7e52c0f9923e47d2e75c77d3d771", signed: "6e2b87752287031e8a2caf00757463d6fe83c5ab58ba0894f3a7e9cbf9f53dda" },
     "rezervare_inchiriere@2": { empty: "f20db6282cc9162976d609ed05c1e236a213495def1132a2ce22cd6f479da1da", signed: "a26917922023e107340728a5020d9d716a90ae2c63cc7e09208939a77aea5600" },
+    "contract_inchiriere@1": { empty: "aae9cd77d998677d539fc553492535a5533d7827ec8a0aa00a248ab4db9e7fe3", signed: "77ad0b659a98cbdbe9492472ac2b1ffe1c2d6ea01bd7f7882bc65e34a7cd1809" },
     "rezervare_vanzare@2": { empty: "a46572aedeadcda89ee9d1bc720bcdc4d382ab80810182d5a2e018d523e03d47", signed: "1712392ed3bf99d315fafca1741ce41847f42094fa9c44de3037e2f968cffbda" },
   };
   function fixture(version: string, signed: boolean): DocData {

@@ -17,6 +17,7 @@ const MESSAGE_NAME: Record<DocKind, { noun: string; what: string }> = {
   fisa_vizionare: { noun: "Documentul", what: "fișa de vizionare" },
   rezervare_vanzare: { noun: "Contractul", what: "rezervare vânzare" },
   rezervare_inchiriere: { noun: "Contractul", what: "rezervare închiriere" },
+  contract_inchiriere: { noun: "Contractul", what: "închiriere" },
   contract_proprietar: { noun: "Contractul", what: "proprietar" },
 };
 

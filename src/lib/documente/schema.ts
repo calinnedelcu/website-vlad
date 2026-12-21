@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEuro } from "./chirie";
 import { getTemplate, signerKeysFor } from "./index";
 import { normalizeText } from "./text";
 import type { DocKind, SignerRole } from "./types";
@@ -106,10 +107,25 @@ const contractDealShape = {
     .refine((s) => Number(s) <= MAX_CONTRACT_BYTES),
 };
 
-/** Exactly the template's `dealKeys`, each optional text up to 300 chars; unknown keys rejected. The contract's two keys are required. */
+const upTo = (max: number) => text(1, 3).refine((s) => /^[1-9]\d*$/.test(s) && Number(s) <= max);
+/** The contract's text already carries the unit ("luni", "Euro", "persoane"), so these are bare numbers. */
+const rentalShape: Record<string, z.ZodType> = {
+  chirie: text(1, 20).refine((s) => parseEuro(s) !== null),
+  durataLuni: upTo(120),
+  ziuaPlatii: upTo(31),
+  persoaneMax: upTo(50),
+  plataLaSemnare: text(1, 1000),
+};
+
+/** Exactly the template's `dealKeys`, each optional text up to 300 chars; unknown keys rejected. The owner contract's two keys are required, and so is
+ * everything in the rental contract except its number; its payment clause may be longer. */
 export function dealFieldsSchema(kind: DocKind) {
   const shape: Record<string, z.ZodType> = {};
   for (const key of getTemplate(kind).dealKeys) {
+    if (kind === "contract_inchiriere" && key !== "nrContract") {
+      shape[key] = rentalShape[key] ?? text(1, 300);
+      continue;
+    }
     shape[key] = key in contractDealShape ? contractDealShape[key as keyof typeof contractDealShape] : (key === "iban" ? iban : text(0, 300)).optional();
   }
   return z.object(shape).strict();

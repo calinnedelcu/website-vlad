@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getTemplate } from "./index";
 import { dealFieldsSchema, requestInputSchema, signerFieldsSchema } from "./schema";
 
 const client = {
@@ -196,5 +197,30 @@ describe("contract_proprietar schemas", () => {
     expect(signerFieldsSchema("contract_proprietar", "agentie").safeParse({ nume: "Vlad Nedelcu" }).success).toBe(true);
     expect(signerFieldsSchema("contract_proprietar", "agentie").safeParse({ nume: "Vlad Nedelcu", telefon: "0712345678" }).success).toBe(false);
     expect(signerFieldsSchema("contract_proprietar", "proprietar").safeParse({ nume: "Vlad Nedelcu" }).success).toBe(false);
+  });
+});
+
+describe("contract_inchiriere schema", () => {
+  const full = {
+    ...Object.fromEntries(getTemplate("contract_inchiriere").dealKeys.map((k) => [k, "x"])),
+    chirie: "3.200",
+    durataLuni: "12",
+    ziuaPlatii: "15",
+    persoaneMax: "2",
+  };
+  it("requires every field but the contract number, and takes a long payment clause", () => {
+    const s = dealFieldsSchema("contract_inchiriere");
+    expect(s.safeParse({ ...full, nrContract: "", plataLaSemnare: "x".repeat(900) }).success).toBe(true);
+    expect(s.safeParse({ ...full, chirie: "" }).success).toBe(false);
+    expect(s.safeParse({ ...full, dataIncepere: undefined }).success).toBe(false);
+    expect(s.safeParse({ ...full, luniGarantie: "1" }).success).toBe(false);
+  });
+
+  it("takes only numbers where the contract already says luni, a fiecarei luni and persoane", () => {
+    const s = dealFieldsSchema("contract_inchiriere");
+    for (const bad of [{ durataLuni: "12 luni" }, { durataLuni: "0" }, { ziuaPlatii: "32" }, { ziuaPlatii: "15 ale lunii" }, { persoaneMax: "doua" }, { chirie: "abc" }]) {
+      expect(s.safeParse({ ...full, ...bad }).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect(s.safeParse({ ...full, durataLuni: " 24 ", ziuaPlatii: "31" }).success).toBe(true);
   });
 });

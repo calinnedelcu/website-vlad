@@ -16,7 +16,7 @@ describe("privacy page", () => {
     expect(text).toContain("la rezervarea de vânzare și la cea de închiriere: numele, CNP-ul, seria și numărul actului de identitate");
     expect(text).toContain("la fișa de vizionare: numele, CNP-ul, seria și numărul actului de identitate, telefonul");
     expect(text).not.toContain("data nașterii");
-    expect(text).toContain("La rezervări și la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii");
+    expect(text).toContain("la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii");
   });
 
   it("states the legal basis and a real retention period for each kind of data", async () => {
@@ -42,5 +42,15 @@ describe("privacy page", () => {
     expect(text).toContain("obligația legală din Legea nr. 129/2019 (lit. c), pentru că proprietarul este vânzătorul");
     expect(text).toContain("Contractele cu proprietarii: 5 ani de la încetarea contractului cu agenția");
     expect(text).toContain("art. 21 din Legea nr. 129/2019 ca la rezervări");
+  });
+
+  it("covers the rental contract: data, legal basis and retention", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
+    const page = (await import("./page")).default;
+    const text = renderToStaticMarkup(createElement(page)).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("Contractul de închiriere: datele proprietarului și ale chiriașului sunt aceleași ca la rezervarea de închiriere");
+    expect(text).toContain("rezervarea și contractul de închiriere: încheierea contractului (lit. b)");
+    expect(text).toContain("Rezervările și contractele de închiriere semnate: 5 ani");
+    expect(text).toContain("La rezervări, la contractul de închiriere și la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii");
   });
 });

@@ -7,6 +7,7 @@ export const KIND_LABEL: Record<DocKind, string> = {
   fisa_vizionare: "Fișă de vizionare",
   rezervare_vanzare: "Rezervare vânzare",
   rezervare_inchiriere: "Rezervare închiriere",
+  contract_inchiriere: "Contract închiriere",
   contract_proprietar: "Contract proprietar",
 };
 export const ROLE_LABEL: Record<SignerRole, string> = { client: "Client", proprietar: "Proprietar", agentie: "Agenție" };
@@ -45,6 +46,12 @@ export const DEAL_LABEL: Record<string, string> = {
   despagubireLitere: "Despăgubire, în litere",
   dataPrelungire: "Data prelungirii",
   observatii: "Observații",
+  dataContract: "Data contractului",
+  dataSfarsit: "Data la care se termină",
+  dataPredare: "Data preluării de către chiriaș",
+  ziuaPlatii: "Ziua din lună până la care se plătește chiria",
+  plataLaSemnare: "Plata la semnare (clauza 3.2)",
+  persoaneMax: "Numărul maxim de persoane",
   fileSha256: "Amprenta SHA-256 a fișierului",
   fileSize: "Dimensiunea fișierului (octeți)",
 };

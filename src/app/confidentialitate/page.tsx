@@ -54,6 +54,10 @@ export default function ConfidentialitatePage() {
             desenată de tine, data și ora semnării și adresa IP.
           </p>
           <p>
+            <strong>Contractul de închiriere</strong>: datele proprietarului și ale chiriașului sunt aceleași ca la
+            rezervarea de închiriere.
+          </p>
+          <p>
             <strong>Contractul cu proprietarul</strong>: datele proprietarului din blocul semnatarului sunt aceleași ca la
             rezervarea de vânzare, plus fișierul contractului încărcat de agenție. Fișierul poate conține CNP-ul și datele
             actului de identitate, scrise de agenție. Îl văd doar părțile contractului și agenția.
@@ -80,7 +84,7 @@ export default function ConfidentialitatePage() {
               nr. 129/2019 (lit. c), pentru că proprietarul este vânzătorul;
             </li>
             <li>
-              <strong>rezervarea de închiriere</strong>: încheierea contractului (lit. b); când chiria lunară este de cel
+              <strong>rezervarea și contractul de închiriere</strong>: încheierea contractului (lit. b); când chiria lunară este de cel
               puțin 10.000 de euro, și obligația legală din Legea nr. 129/2019 (lit. c);
             </li>
             <li>
@@ -89,7 +93,7 @@ export default function ConfidentialitatePage() {
             </li>
           </ul>
           <p>
-            La rezervări și la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii: fără ele nu putem încheia
+            La rezervări, la contractul de închiriere și la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii: fără ele nu putem încheia
             documentul. Formularul
             de cerere este protejat împotriva spamului cu Cloudflare Turnstile.
           </p>
@@ -106,7 +110,7 @@ export default function ConfidentialitatePage() {
         <Section title="Cât timp le păstrăm">
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              <strong>Rezervările semnate</strong>: 5 ani de la data tranzacției sau de la încetarea relației cu agenția,
+              <strong>Rezervările și contractele de închiriere semnate</strong>: 5 ani de la data tranzacției sau de la încetarea relației cu agenția,
               cum cere art. 21 din Legea nr. 129/2019. Autoritățile pot cere prelungirea cu cel mult încă 5 ani. Apoi
               datele se șterg, dacă altă lege nu obligă la păstrarea lor.
             </li>
