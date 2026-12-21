@@ -8,6 +8,7 @@ import {
   type CollectedFile,
   type CollectionDetail,
   type CollectionSummary,
+  type FileType,
   type UploadInfo,
 } from "../../../src/lib/colectare";
 import { isValidPhone } from "../../../src/lib/documente/schema";
@@ -42,6 +43,7 @@ const createSchema = z.object({
 
 const notAllowed = () => error(405, "method_not_allowed", "Metodă nepermisă.");
 const notFound = () => new HttpError(404, "not_found", "Cererea de documente nu există.");
+const tooBig = () => new HttpError(413, "prea_mare", "Fișierul are peste 15 MB.");
 const noFile = () => new HttpError(404, "not_found", "Fișierul nu există.");
 const fileKey = (collectionId: string, fileId: string) => `uploads/${collectionId}/${fileId}`;
 
@@ -177,32 +179,11 @@ async function byToken(env: Env, token: string): Promise<Row> {
   return r;
 }
 
-/** The body, never holding more than `MAX_FILE_BYTES`, whatever length was declared. */
-async function readFileBody(req: Request): Promise<Uint8Array> {
-  const tooBig = () => new HttpError(413, "prea_mare", "Fișierul are peste 15 MB.");
+/** The declared length, refused when missing or over the limit. */
+function checkLength(req: Request): void {
   const header = req.headers.get("Content-Length");
-  if (!header || !/^\d+$/.test(header)) throw new HttpError(411, "invalid", "Lungimea fișierului lipsește.");
+  if (!header || !/^\d+$/.test(header) || !req.body) throw new HttpError(411, "invalid", "Lungimea fișierului lipsește.");
   if (Number(header) > MAX_FILE_BYTES) throw tooBig();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  const reader = req.body?.getReader();
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_FILE_BYTES) {
-      await reader.cancel();
-      throw tooBig();
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total);
-  let at = 0;
-  for (const c of chunks) {
-    out.set(c, at);
-    at += c.byteLength;
-  }
-  return out;
 }
 
 async function upload(req: Request, env: Env, c: Row, itemParam: string | null): Promise<Response> {
@@ -211,17 +192,22 @@ async function upload(req: Request, env: Env, c: Row, itemParam: string | null):
   if (!(await hit(env, `upload:${c.id}`, 3600, UPLOADS_PER_HOUR))) {
     throw new HttpError(429, "prea_multe", "Prea multe fișiere într-o oră. Încearcă din nou mai târziu.");
   }
-  const bytes = await readFileBody(req);
-  const type = sniffType(bytes);
-  if (!type) throw new HttpError(400, "tip_nepermis", "Trimite o poză (JPG, PNG) sau un PDF.");
-
+  checkLength(req);
   const id = crypto.randomUUID();
   const key = fileKey(c.id, id);
   const uploadedAt = new Date().toISOString();
-  await env.FILES.put(key, bytes, { httpMetadata: { contentType: type } });
-  // The limits and the request's existence are checked inside the INSERT, so uploads running at the same time cannot pass them together.
+  let size = 0;
+  let type: FileType | null = null;
   let added = false;
   try {
+    // Straight to R2, then only the first bytes back: reading a 15 MB body here would not fit the free plan's CPU time.
+    // Until its row exists, no route can reach the object.
+    size = (await env.FILES.put(key, req.body))?.size ?? 0;
+    if (size > MAX_FILE_BYTES) throw tooBig();
+    const head = size ? await env.FILES.get(key, { range: { offset: 0, length: Math.min(8, size) } }) : null;
+    type = head && sniffType(new Uint8Array(await head.arrayBuffer()));
+    if (!type) throw new HttpError(400, "tip_nepermis", "Trimite o poză (JPG, PNG) sau un PDF.");
+    // The limits and the request's existence are checked inside the INSERT, so uploads running at the same time cannot pass them together.
     const res = await env.DB.prepare(
       `INSERT INTO collection_files (id, collection_id, item, type, size, uploaded_at)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6
@@ -229,14 +215,14 @@ async function upload(req: Request, env: Env, c: Row, itemParam: string | null):
          AND (SELECT COUNT(*) FROM collection_files WHERE collection_id = ?2) < ?7
          AND (SELECT COALESCE(SUM(size), 0) FROM collection_files WHERE collection_id = ?2) + ?5 <= ?8`,
     )
-      .bind(id, c.id, item, type, bytes.byteLength, uploadedAt, MAX_FILES, MAX_TOTAL_BYTES)
+      .bind(id, c.id, item, type, size, uploadedAt, MAX_FILES, MAX_TOTAL_BYTES)
       .run();
     added = res.meta.changes > 0;
   } finally {
     if (!added) await env.FILES.delete(key);
   }
   if (!added) throw new HttpError(409, "limita", "S-a atins limita de fișiere pentru acest link. Scrie-i lui Vlad.");
-  return json({ id, item, type, size: bytes.byteLength, uploadedAt } satisfies CollectedFile, 201);
+  return json({ id, item, type, size, uploadedAt } satisfies CollectedFile, 201);
 }
 
 /** /upload/:token…; the link lists, adds and removes files, and never returns one. */

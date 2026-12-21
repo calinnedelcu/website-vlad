@@ -35,7 +35,7 @@ Default list for a sale: act de proprietate, extras de carte funciară, document
 ## Not proven yet
 
 - iPhone and Android photos, on real phones.
-- Files over 10 MB on Cloudflare. The Worker holds the whole file in memory, and the local simulator has no CPU or memory limit. If large files fail there, read only the first bytes and stream the rest to R2, as the owner-contract upload does.
+- Files over 10 MB on Cloudflare. The upload goes straight to R2 and the Worker reads back only the first 8 bytes, because the free plan gives 10 ms of CPU a request; the local simulator does not enforce that limit.
 
 ## For Rares to check
 
