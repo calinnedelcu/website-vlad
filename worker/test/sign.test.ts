@@ -623,3 +623,29 @@ describe("contract_proprietar", () => {
     expect(await code(a)).toBe("document_anulat");
   });
 });
+
+describe("contract_inchiriere", () => {
+  const template = getTemplate("contract_inchiriere");
+  const rent = { ...Object.fromEntries(template.dealKeys.map((k) => [k, `val-${k}`])), plataLaSemnare: "suma ".repeat(120).trim() };
+  const create = (d: Record<string, string>) =>
+    admin("POST", "/admin/documents", { kind: "contract_inchiriere", propertyTitle: "Garsonieră", deal: d });
+
+  it("is signed by the owner and the tenant, and the hash covers both and the payment clause", async () => {
+    const res = await create(rent);
+    expect(res.status).toBe(201);
+    const { id, links } = (await res.json()) as Created;
+    expect(links.map((l) => l.role)).toEqual(["proprietar", "client"]);
+    const signers: Record<string, Record<string, string>> = { proprietar: person("Maria Ionescu"), client: person("Ion Popescu") };
+    for (const { role, token } of links) {
+      const textSha256 = await sha256Hex(canonicalText({ template, deal: rent, signers: { [role]: signers[role] } as never }, role as "client"));
+      expect((await sign(token, role as "client", signers[role], { textSha256 })).status).toBe(201);
+    }
+    const d = await detail(id);
+    expect(d.status).toBe("semnat");
+    expect(d.documentSha256).toBe(await sha256Hex(canonicalText({ template, deal: rent, signers: signers as never })));
+  });
+
+  it("is refused without the rent", async () => {
+    expect((await create({ ...rent, chirie: "" })).status).toBe(400);
+  });
+});

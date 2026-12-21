@@ -7,6 +7,7 @@ export const KIND_LABEL: Record<DocKind, string> = {
   fisa_vizionare: "Fișă de vizionare",
   rezervare_vanzare: "Rezervare vânzare",
   rezervare_inchiriere: "Rezervare închiriere",
+  contract_inchiriere: "Contract închiriere",
   contract_proprietar: "Contract proprietar",
 };
 export const ROLE_LABEL: Record<SignerRole, string> = { client: "Client", proprietar: "Proprietar", agentie: "Agenție" };

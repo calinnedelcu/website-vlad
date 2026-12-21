@@ -106,10 +106,15 @@ const contractDealShape = {
     .refine((s) => Number(s) <= MAX_CONTRACT_BYTES),
 };
 
-/** Exactly the template's `dealKeys`, each optional text up to 300 chars; unknown keys rejected. The contract's two keys are required. */
+/** Exactly the template's `dealKeys`, each optional text up to 300 chars; unknown keys rejected. The owner contract's two keys are required, and so is
+ * everything in the rental contract except its number; its payment clause may be longer. */
 export function dealFieldsSchema(kind: DocKind) {
   const shape: Record<string, z.ZodType> = {};
   for (const key of getTemplate(kind).dealKeys) {
+    if (kind === "contract_inchiriere" && key !== "nrContract") {
+      shape[key] = text(1, key === "plataLaSemnare" ? 1000 : 300);
+      continue;
+    }
     shape[key] = key in contractDealShape ? contractDealShape[key as keyof typeof contractDealShape] : (key === "iban" ? iban : text(0, 300)).optional();
   }
   return z.object(shape).strict();

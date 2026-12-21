@@ -1,4 +1,4 @@
-export type DocKind = "fisa_vizionare" | "rezervare_vanzare" | "rezervare_inchiriere" | "contract_proprietar";
+export type DocKind = "fisa_vizionare" | "rezervare_vanzare" | "rezervare_inchiriere" | "contract_inchiriere" | "contract_proprietar";
 
 export type SignerRole = "client" | "proprietar" | "agentie";
 

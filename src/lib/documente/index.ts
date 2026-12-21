@@ -1,3 +1,4 @@
+import { contractInchiriere } from "./templates/contract-inchiriere";
 import { contractProprietar } from "./templates/contract-proprietar";
 import { fisaVizionare } from "./templates/fisa-vizionare";
 import { rezervareInchiriere } from "./templates/rezervare-inchiriere";
@@ -10,6 +11,7 @@ export const templates: Record<DocKind, Template> = {
   fisa_vizionare: fisaVizionare,
   rezervare_vanzare: rezervareVanzare,
   rezervare_inchiriere: rezervareInchiriere,
+  contract_inchiriere: contractInchiriere,
   contract_proprietar: contractProprietar,
 };
 
