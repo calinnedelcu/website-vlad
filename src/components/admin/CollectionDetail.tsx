@@ -26,8 +26,7 @@ export function CollectionDetail({ id }: { id: string }) {
   const [busyFile, setBusyFile] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  if (error) return <p className="text-bronze" role="alert">{error}</p>;
-  if (!c) return <p role="status">Se încarcă…</p>;
+  if (!c) return error ? <p className="text-bronze" role="alert">{error}</p> : <p role="status">Se încarcă…</p>;
 
   const download = async (file: CollectedFile) => {
     setBusyFile(file.id);
@@ -60,7 +59,8 @@ export function CollectionDetail({ id }: { id: string }) {
         </p>
       </div>
       {link && <CollectionLinkCard link={link} phone={c.phone ?? undefined} />}
-      {actionError && <p className="text-bronze text-sm" role="alert">{actionError}</p>}
+      {/* A failed reload must not hide the new link: it is shown only once. */}
+      {(actionError ?? error) && <p className="text-bronze text-sm" role="alert">{actionError ?? error}</p>}
       <ul className="divide-line border-line divide-y border-y">
         {c.items.map((item, i) => {
           const files = c.files.filter((f) => f.item === i);

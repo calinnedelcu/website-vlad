@@ -8,6 +8,8 @@ import { FILE_TYPES, MAX_FILE_BYTES, sniffType, type CollectedFile, type UploadI
 import { formatSize } from "../../lib/size";
 
 const ACCEPT = Object.keys(FILE_TYPES).join(",");
+/** The link or its limits are used up: the next files would fail the same way. */
+const STOP = new Set(["link_invalid", "link_expirat", "limita", "prea_multe", "retea"]);
 const messageOf = (e: unknown): string => (e instanceof ApiError ? e.mesaj : "A apărut o eroare. Încearcă din nou.");
 
 export function UploadFlow() {
@@ -58,6 +60,11 @@ export function UploadFlow() {
         setFiles((files) => [...files, saved]);
       } catch (e) {
         failed.push(`${file.name}: ${messageOf(e)}`);
+        if (e instanceof ApiError && STOP.has(e.code)) {
+          // The file may have arrived and only the answer got lost, so ask what is there before the owner sends it again.
+          if (e.code === "retea") await getUpload(token).then(setInfo, () => undefined);
+          break;
+        }
       }
     }
     setBusy(null);

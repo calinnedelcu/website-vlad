@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAdmin } from "./AdminShell";
 
-/** Runs `load` on mount and whenever it changes (pass a `useCallback`). `reload` runs it again, keeping the old data meanwhile. */
+/** Runs `load` on mount and whenever it changes (pass a `useCallback`). `reload` runs it again, keeping the old data meanwhile and if it fails. */
 export function useLoad<T>(load: () => Promise<T>) {
   const { fail } = useAdmin();
   const [state, setState] = useState<{ data: T | null; error: string | null }>({ data: null, error: null });
@@ -12,7 +12,7 @@ export function useLoad<T>(load: () => Promise<T>) {
     let off = false;
     load().then(
       (data) => !off && setState({ data, error: null }),
-      (e) => !off && setState({ data: null, error: fail(e) }),
+      (e) => !off && setState((s) => ({ data: s.data, error: fail(e) })),
     );
     return () => {
       off = true;

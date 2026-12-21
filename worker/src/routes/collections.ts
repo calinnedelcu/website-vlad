@@ -38,7 +38,7 @@ const createSchema = z.object({
   propertyTitle: norm(300),
   personName: norm(120).optional(),
   phone: norm(30).refine(isValidPhone).optional(),
-  items: z.array(norm(120)).min(1).max(MAX_ITEMS),
+  items: z.array(norm(120)).min(1).max(MAX_ITEMS).transform((a) => [...new Set(a)]),
 });
 
 const notAllowed = () => error(405, "method_not_allowed", "Metodă nepermisă.");

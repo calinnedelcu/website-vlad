@@ -57,6 +57,11 @@ describe("collections: admin", () => {
     }
   });
 
+  it("keeps each paper once, also when two names differ only in spacing", async () => {
+    const c = await create({ items: ["Act", " Act ", "Extras"] });
+    expect((await detail(c.id)).items).toEqual(["Act", "Extras"]);
+  });
+
   it("stores only the token's hash and lists how many papers arrived", async () => {
     const c = await create();
     const row = await env.DB.prepare("SELECT * FROM collections WHERE id = ?1").bind(c.id).first();
