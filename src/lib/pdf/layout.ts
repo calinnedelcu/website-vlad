@@ -125,12 +125,19 @@ export function layoutDocument(
     top += h;
   };
 
-  // Body. A heading never ends a page: it needs room for itself plus two lines of what follows.
-  renderBlocks(d, undefined, withheld).forEach((b, i) => {
+  // The "Semnături" heading and the first signature.
+  const signaturesStart = heightOf(1, HEADING) + SIG_H + heightOf(3, BODY) + 12;
+
+  // Body. A heading never ends a page: it needs room for itself, any headings right after it and two lines of text
+  // (or the start of the signatures, when the document ends on a heading).
+  renderBlocks(d, undefined, withheld).forEach((b, i, blocks) => {
     if (b.t === "heading") {
       const size = i === 0 ? TITLE : HEADING;
       const lines = textLines(b.text, size, true);
-      ensure(heightOf(lines.length, size) + heightOf(2, BODY) + 8);
+      let next = 0;
+      let j = i + 1;
+      for (; blocks[j]?.t === "heading"; j++) next += heightOf(textLines(blocks[j].text, HEADING, true).length, HEADING) + 10;
+      ensure(heightOf(lines.length, size) + next + (blocks[j] ? heightOf(2, BODY) : 10 + signaturesStart) + 10);
       gap(i === 0 ? 0 : 8);
       put(lines, size, true, i === 0);
       gap(2);
@@ -142,7 +149,7 @@ export function layoutDocument(
 
   // Signatures: each signer's image, name and signing time, kept together.
   gap(10);
-  ensure(heightOf(1, HEADING) + SIG_H + heightOf(3, BODY) + 12);
+  ensure(signaturesStart);
   put(["Semnături"], HEADING, true);
   gap(4);
   for (const s of evidence.signers) {

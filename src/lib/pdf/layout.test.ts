@@ -134,4 +134,15 @@ describe("layoutDocument", () => {
       expect(last.bold && last.size >= 11).toBe(false);
     }
   });
+
+  it("a heading followed by another heading does not end a page, wherever the page breaks", () => {
+    const d = data("contract_reprezentare");
+    for (let n = 0; n < 60; n++) {
+      d.deal.descriere = Array(n + 1).fill("rând").join("\n");
+      for (const page of layoutDocument(d, evidence(d), measure, PAGE_W)) {
+        const last = page[page.length - 1];
+        expect(last.bold && last.size >= 11, `${n}: ${last.text}`).toBe(false);
+      }
+    }
+  });
 });
