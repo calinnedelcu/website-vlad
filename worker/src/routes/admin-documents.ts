@@ -56,6 +56,8 @@ export async function createDocument(req: Request, env: Env): Promise<Response> 
     if (!template.roles.includes(role)) throw invalid("Rol necunoscut pentru acest document.");
     const p = signerFieldsSchema(kind, role).partial().safeParse(fields);
     if (!p.success) throw invalid("Datele semnatarului nu sunt valide.");
+    // Consent is only valid if the owner chooses it, so it never starts filled in.
+    if ("acordDate" in p.data || "acordPromovare" in p.data) throw invalid("Acordurile le dă doar semnatarul.");
     prefill[role] = p.data as Record<string, string>;
   }
 

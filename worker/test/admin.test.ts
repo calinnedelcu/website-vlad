@@ -418,6 +418,13 @@ describe("contract_reprezentare", () => {
     ]);
   });
 
+  it("refuses a consent answer given for the owner", async () => {
+    for (const k of ["acordDate", "acordPromovare"]) {
+      const res = await create(repDeal, { prefill: { proprietar: { ...prefill.proprietar, [k]: "Da, sunt de acord" } } });
+      expect(res.status).toBe(400);
+    }
+  });
+
   it("is listed under the owner's name", async () => {
     const { id } = (await (await create()).json()) as Created;
     const list = ((await (await send("GET", "/admin/documents?kind=contract_reprezentare", token)).json()) as { documents: DocSummary[] }).documents;

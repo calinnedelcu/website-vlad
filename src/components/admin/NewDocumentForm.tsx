@@ -94,7 +94,11 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
   const pick = (v: PickedProperty) => {
     setPicked(v);
     // Leaving a property (or a free-text one) or picking another; typing the free-text title is neither.
-    if (v.prop !== prop || (custom && !v.custom)) setDeal((d) => dealForProperty(kind, d, v.prop, !!prop || custom));
+    if (v.prop !== prop || (custom && !v.custom)) {
+      const leaving = !!prop || custom;
+      setDeal((d) => dealForProperty(kind, d, v.prop, leaving));
+      if (leaving) setOwner({ nume: "", telefon: "" }); // another property, another owner
+    }
   };
 
   const propertyTitle = pickedTitle(picked);
@@ -256,7 +260,11 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
           <legend className="text-ink-soft mb-3 text-sm">
             {kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"} ({rental || representation ? "toate sunt obligatorii, în afară de nr. contract; " : "doar adresa e obligatorie; ce lași gol rămâne gol în document, iar "}datele nu se mai pot modifica după creare)
           </legend>
-          {representation && <p className="text-muted text-sm sm:col-span-2">Persoana trecută la „Împreună cu / pentru” nu semnează pe site.</p>}
+          {representation && (
+            <p className="text-muted text-sm sm:col-span-2">
+              Persoana trecută la „Împreună cu / pentru” nu semnează pe site. Dacă proprietarul locuiește chiar în imobil, contractul cere o altă adresă de corespondență.
+            </p>
+          )}
           {template.dealKeys.filter((k) => !(rental && RENTAL_COMPUTED.has(k))).map((k) => (
             <label key={k} className={`text-ink-soft text-sm ${WIDE.has(k) ? "sm:col-span-2" : ""}`}>
               {dealLabel(k)}

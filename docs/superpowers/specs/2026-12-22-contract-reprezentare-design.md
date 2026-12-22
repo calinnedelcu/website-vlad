@@ -10,8 +10,9 @@ The owner contract is an uploaded PDF, so Vlad types the property data in Word e
 
 - A new document type, `contract_reprezentare`, with its own admin tab, signing page and WhatsApp card. The owner gets the link; the agency signs from the admin, as on the uploaded contract. `contract_proprietar` stays, for contracts with other text.
 - The text is the agency's draft (`draft contract reprezentare.docx`), word for word, typos included. Its blanks are fields.
-- Picking a property fills in the contract type, price, property type and a description from its specs. Vlad can change each and types the rest: exact address, land registry and cadastral numbers, defects, fixed commission. Changing the property clears everything about the old one, including the address and the registry numbers.
-- Every field is required except the contract number. Fields that often do not apply start as "nu este cazul", so a signed contract has no empty blank.
+- Picking a property fills in the contract type, price, property type and a description from its specs. Vlad can change each and types the rest: exact address, land registry and cadastral numbers, defects, fixed commission. Changing the property clears everything except the contract's number and date and the agency's bank account, so nothing about the old property or its owner stays.
+- Every field is required except the contract number. Fields that often do not apply start as "nu este cazul", so a signed contract has no empty blank. The beneficial owner (4.4) starts empty, because Vlad has to state who it is.
+- The owner sees the agency's details and bank account before signing; only the agent's name is added when the agency signs.
 - The owner fills in their own data and answers the two GDPR questions. Neither has a preselected answer, and "Nu" does not block signing.
 - The live database needs migration `0005`.
 

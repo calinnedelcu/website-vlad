@@ -67,7 +67,7 @@ export const DEAL_LABEL: Record<string, string> = {
   contBancar: "Contul bancar al agenției",
   dataInformarii: "Data la care proprietarul a primit informările",
   oraInformarii: "Ora la care le-a primit",
-  beneficiarReal: "Beneficiarul real",
+  beneficiarReal: "Beneficiarul real (de obicei proprietarul; scrie numele)",
   modificari: "Anexa 1: modificări negociate",
   fileSha256: "Amprenta SHA-256 a fișierului",
   fileSize: "Dimensiunea fișierului (octeți)",
@@ -172,30 +172,32 @@ const DEAL_DEFAULTS: Partial<Record<DocKind, Record<string, string>>> = {
     persoaneReprezentate: NA,
     alteDateCadastrale: NA,
     contBancar: "cel indicat pe factură",
-    beneficiarReal: NA,
     modificari: NA,
   },
 };
+
+/** Under the other kinds these survive a change of property, so a representation contract does not take them over. */
+const NOT_TAKEN_OVER = ["adresa", "nrCF", "nrCadastru"];
 
 /** The form's values after the kind changes: what Vlad typed and the new kind also has, over its defaults; price and rent come only from the property. */
 export function dealForKind(from: DocKind, to: DocKind, deal: Record<string, string>, p: PickerProperty | null): Record<string, string> {
   const keys = getTemplate(to).dealKeys;
   const kept = Object.entries(deal).filter(
-    ([k, v]) => v.trim() && v !== DEAL_DEFAULTS[from]?.[k] && keys.includes(k) && k !== "pret" && k !== "chirie",
+    ([k, v]) => v.trim() && v !== DEAL_DEFAULTS[from]?.[k] && keys.includes(k) && k !== "pret" && k !== "chirie" &&
+      !(to === "contract_reprezentare" && NOT_TAKEN_OVER.includes(k)),
   );
   return { ...DEAL_DEFAULTS[to], ...Object.fromEntries(kept), ...prefillDeal(to, p) };
 }
 
-/** What a representation contract says about the property itself, so none of it may stay when the property changes. */
-const PROPERTY_FIELDS = ["tipContract", "pretOferta", "tipImobil", "descriere", "adresa", "nrCF", "nrCadastru", "alteDateCadastrale", "vicii"];
+/** All that stays in a representation contract when the property changes; the rest is about the old property or its owner. */
+const KEPT_FIELDS = ["nrContract", "dataContract", "contBancar"];
 
 /** The form's values after another property is picked (null = none or free text). `leaving`: another property was chosen before. */
 export function dealForProperty(kind: DocKind, deal: Record<string, string>, p: PickerProperty | null, leaving: boolean): Record<string, string> {
-  const kept = { ...deal };
-  if (kind === "contract_reprezentare" && leaving) {
-    for (const k of PROPERTY_FIELDS) delete kept[k];
-    kept.alteDateCadastrale = NA;
-  }
+  const kept =
+    kind === "contract_reprezentare" && leaving
+      ? { ...DEAL_DEFAULTS[kind], ...Object.fromEntries(Object.entries(deal).filter(([k]) => KEPT_FIELDS.includes(k))) }
+      : deal;
   return { ...kept, ...prefillDeal(kind, p) };
 }
 

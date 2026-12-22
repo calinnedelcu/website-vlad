@@ -159,10 +159,10 @@ describe("representation contract", () => {
     expect(type("spatiu comercial")).toBe("spațiu comercial");
   });
 
-  it("leaving a property drops everything about it, typed or filled in, and keeps the rest", () => {
-    const about = { ...prefillDeal(kind, flat), adresa: "Str. A 1", nrCF: "1", nrCadastru: "2", alteDateCadastrale: "3", vicii: "igrasie" };
-    const deal = { ...about, dataContract: "22.12.2026", comisionFix: "1500" };
-    const rest = { dataContract: "22.12.2026", comisionFix: "1500", alteDateCadastrale: "nu este cazul" };
+  it("leaving a property drops everything about it and its owner, and keeps the contract's number, date and account", () => {
+    const own = { nrContract: "12", dataContract: "22.12.2026", contBancar: "RO1" };
+    const deal = { ...Object.fromEntries(getTemplate(kind).dealKeys.map((k) => [k, "A"])), ...own };
+    const rest = { ...dealForKind("fisa_vizionare", kind, {}, null), ...own };
     expect(dealForProperty(kind, deal, secret, true)).toEqual({ ...rest, ...prefillDeal(kind, secret) });
     expect(dealForProperty(kind, deal, null, true)).toEqual(rest);
   });
@@ -175,6 +175,17 @@ describe("representation contract", () => {
     expect(dealForProperty("rezervare_vanzare", { pret: "1" }, null, true)).toEqual({ pret: "1" });
   });
 
+  it("an address or registry number typed under another kind does not follow into it", () => {
+    const typed = { nrContract: "12", adresa: "Str. A 1", nrCF: "1", nrCadastru: "2" };
+    const sale = dealForProperty("rezervare_vanzare", typed, secret, true);
+    const repr = dealForKind("rezervare_vanzare", kind, sale, secret);
+    expect(repr.nrContract).toBe("12");
+    for (const k of ["adresa", "nrCF", "nrCadastru"]) expect(repr).not.toHaveProperty(k);
+  });
+  it("leaves the beneficial owner for Vlad to state", () => {
+    expect(dealForKind("fisa_vizionare", kind, {}, null)).not.toHaveProperty("beneficiarReal");
+  });
+
   it("starts with its defaults, and no default leaks into another kind", () => {
     const rental = dealForKind("rezervare_vanzare", "contract_inchiriere", {}, null);
     expect(rental).toEqual({ durataLuni: "12", ziuaPlatii: "15", persoaneMax: "2" });
@@ -185,13 +196,11 @@ describe("representation contract", () => {
       altiClienti: "nu este cazul",
       persoaneReprezentate: "nu este cazul",
       alteDateCadastrale: "nu este cazul",
-      beneficiarReal: "nu este cazul",
       modificari: "nu este cazul",
       contBancar: "cel indicat pe factură",
-      adresa: "Str. A 1",
       ...prefillDeal(kind, flat),
     });
-    expect(dealForKind(kind, "rezervare_vanzare", repr, flat)).toEqual({ adresa: "Str. A 1", pret: "250.000" });
+    expect(dealForKind(kind, "rezervare_vanzare", { ...repr, adresa: "Str. A 1" }, flat)).toEqual({ adresa: "Str. A 1", pret: "250.000" });
   });
   it("every default belongs to the kind's own fields", () => {
     for (const k of ["contract_inchiriere", kind] as const) {

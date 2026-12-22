@@ -91,8 +91,12 @@ export default function ConfidentialitatePage() {
             </li>
             <li>
               <strong>contractul cu proprietarul</strong>: încheierea contractului (lit. b) și obligația legală din Legea
-              nr. 129/2019 (lit. c), pentru că proprietarul este vânzătorul. La contractul de reprezentare, temeiul este același ca la contractul cu
-              proprietarul, iar prelucrarea pentru marketing și statistică și promovarea imobilului pe portaluri imobiliare
+              nr. 129/2019 (lit. c), pentru că proprietarul este vânzătorul;
+            </li>
+            <li>
+              <strong>contractul de reprezentare</strong>: încheierea contractului (lit. b); la vânzare, precum și la închiriere
+              când chiria lunară este de cel puțin 10.000 de euro, și obligația legală din Legea nr. 129/2019 (lit. c).
+              Prelucrarea pentru marketing și statistică și promovarea imobilului pe portaluri imobiliare
               se fac numai cu acordul tău (lit. a), pe care îl poți retrage oricând;
             </li>
             <li>
@@ -120,7 +124,9 @@ export default function ConfidentialitatePage() {
           <p>
             Datele sunt stocate la Cloudflare, furnizorul serviciului care găzduiește cererile și documentele. Pot fi
             transmise, după caz, proprietarului proprietății pentru care ai cerut vizionarea, partenerilor și
-            furnizorilor de servicii ai agenției și autorităților publice, când legea o cere.
+            furnizorilor de servicii ai agenției și autorităților publice, când legea o cere. La contractul de
+            reprezentare, dacă ești de acord cu promovarea, unele dintre datele tale pot ajunge pe portaluri imobiliare,
+            în softuri imobiliare și la persoanele interesate de imobil.
           </p>
         </Section>
 
