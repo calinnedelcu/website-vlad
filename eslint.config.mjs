@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copiat din node_modules (scripts/copy-pdfjs.mjs).
+    "public/pdfjs/**",
     // Ieșirea wrangler (dev local și dry-run) din worker/.
     "worker/.wrangler/**",
     "worker/dist-dryrun/**",

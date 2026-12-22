@@ -46,6 +46,9 @@ next-env.d.ts
 # ZCode session scratch
 /.zcode/
 
+# Copiate din node_modules la dev și build (scripts/copy-pdfjs.mjs)
+/public/pdfjs/
+
 # Raportul sincronizarii — se regenereaza la fiecare rulare
 /sync-report.json
 /summary.md
