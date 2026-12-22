@@ -14,7 +14,7 @@ import { ensureDocumentHash } from "./sign";
 
 const MAX_BODY = 32 * 1024;
 const LINK_MS = 7 * 86400_000;
-const KINDS = ["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_proprietar", "contract_inchiriere"] as const;
+const KINDS = ["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_proprietar", "contract_inchiriere", "contract_reprezentare"] as const;
 /** The agency signs from the admin: its signer row never has a usable link. */
 const AGENCY_FIELDS = { nume: "Vlad Nedelcu" };
 const AGENCY_EXPIRES_AT = "9999-12-31T00:00:00.000Z";
@@ -56,6 +56,8 @@ export async function createDocument(req: Request, env: Env): Promise<Response> 
     if (!template.roles.includes(role)) throw invalid("Rol necunoscut pentru acest document.");
     const p = signerFieldsSchema(kind, role).partial().safeParse(fields);
     if (!p.success) throw invalid("Datele semnatarului nu sunt valide.");
+    // Consent is only valid if the owner chooses it, so it never starts filled in.
+    if ("acordDate" in p.data || "acordPromovare" in p.data) throw invalid("Acordurile le dă doar semnatarul.");
     prefill[role] = p.data as Record<string, string>;
   }
 
@@ -141,8 +143,8 @@ export async function listDocuments(env: Env, kind: string | null): Promise<Resp
 
   const documents: DocSummary[] = docs.results.map((r) => {
     const list = byDoc.get(r.id as string) ?? [];
-    // The list's name slot: the owner on an owner contract, the client on everything else.
-    const named = list.find((s) => s.role === (r.kind === "contract_proprietar" ? "proprietar" : "client"));
+    // The list's name slot: the client, or the owner on the kinds that have no client.
+    const named = list.find((s) => s.role === (getTemplate(r.kind as DocKind).roles.includes("client") ? "client" : "proprietar"));
     const typed = (JSON.parse((named?.fields as string) ?? "{}") as Record<string, string>).nume;
     return {
       id: r.id,

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { DocDetail, DocSummary, RequestRow } from "../../src/lib/documente/api-types";
+import { getTemplate } from "../../src/lib/documente";
 import { sha256Hex } from "../../src/lib/documente/canonical";
 import worker from "../src/index";
 
@@ -395,6 +396,73 @@ describe("contract_proprietar", () => {
     await env.FILES.put(key, new Uint8Array([37, 80, 68, 70]));
     expect((await send("DELETE", `/admin/documents/${id}`, token)).status).toBe(204);
     expect(await env.FILES.get(key)).toBeNull();
+  });
+});
+
+describe("contract_reprezentare", () => {
+  const { dealKeys } = getTemplate("contract_reprezentare");
+  const repDeal: Record<string, string> = { ...Object.fromEntries(dealKeys.map((k) => [k, "x"])), comisionFix: "1500" };
+  const prefill = { proprietar: { nume: "Maria Ionescu", telefon: "+40 733 000 111" } };
+  const create = (d = repDeal, extra: Record<string, unknown> = {}) =>
+    send("POST", "/admin/documents", token, { kind: "contract_reprezentare", propertyTitle: "Apartament 3 camere", deal: d, prefill, ...extra });
+
+  it("creates an owner link only and stores the owner's prefill", async () => {
+    const res = await create();
+    expect(res.status).toBe(201);
+    const b = (await res.json()) as Created;
+    expect(b.links.map((l) => l.role)).toEqual(["proprietar"]);
+    const detail = (await (await send("GET", `/admin/documents/${b.id}`, token)).json()) as DocDetail;
+    expect(detail.signers.map((s) => [s.role, s.fields])).toEqual([
+      ["proprietar", prefill.proprietar],
+      ["agentie", { nume: "Vlad Nedelcu" }],
+    ]);
+  });
+
+  it("refuses a consent answer given for the owner", async () => {
+    for (const k of ["acordDate", "acordPromovare"]) {
+      const res = await create(repDeal, { prefill: { proprietar: { ...prefill.proprietar, [k]: "Da, sunt de acord" } } });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("is listed under the owner's name", async () => {
+    const { id } = (await (await create()).json()) as Created;
+    const list = ((await (await send("GET", "/admin/documents?kind=contract_reprezentare", token)).json()) as { documents: DocSummary[] }).documents;
+    expect(list.find((d) => d.id === id)!.clientName).toBe("Maria Ionescu");
+  });
+
+  it("needs every deal field but the contract number", async () => {
+    expect((await create({ ...repDeal, adresa: "" })).status).toBe(400);
+    expect((await create({ ...repDeal, nrContract: "" })).status).toBe(201);
+  });
+
+  it("fits the body limit with every field at its maximum length in 2-byte letters", async () => {
+    const a = (n: number) => "\u0103".repeat(n);
+    const longest = {
+      ...Object.fromEntries(dealKeys.map((k) => [k, a(300)])),
+      nrContract: "12",
+      comisionFix: "1500",
+      descriere: a(2000),
+      vicii: a(1000),
+      modificari: a(3000),
+    };
+    const res = await create(longest, { propertyTitle: a(300) });
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as Created;
+    expect(((await (await send("GET", `/admin/documents/${id}`, token)).json()) as DocDetail).dealFields).toEqual(longest);
+  });
+
+  it("refuses an uploaded file", async () => {
+    const { id } = (await (await create()).json()) as Created;
+    const res = await call(`/admin/documents/${id}/file`, {
+      method: "PUT",
+      token,
+      body: "%PDF",
+      headers: { "Content-Type": "application/pdf", "Content-Length": "4" },
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ mesaj: "Documentul nu acceptă un fișier." });
+    expect((await env.FILES.list({ prefix: `contracts/${id}/` })).objects).toHaveLength(0);
   });
 });
 

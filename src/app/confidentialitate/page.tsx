@@ -60,7 +60,11 @@ export default function ConfidentialitatePage() {
           <p>
             <strong>Contractul cu proprietarul</strong>: datele proprietarului din blocul semnatarului sunt aceleași ca la
             rezervarea de vânzare, plus fișierul contractului încărcat de agenție. Fișierul poate conține CNP-ul și datele
-            actului de identitate, scrise de agenție. Îl văd doar părțile contractului și agenția.
+            actului de identitate, scrise de agenție. Îl văd doar părțile contractului și agenția. La contractul de
+            reprezentare, proprietarul dă numele, CNP-ul, seria și numărul actului de identitate, cetățenia, domiciliul,
+            telefonul și emailul, ca la rezervarea de vânzare, și răspunde la două întrebări de consimțământ. Agenția scrie
+            în el datele imobilului (adresa, numerele de carte funciară și cadastral, descrierea, viciile cunoscute) și,
+            dacă e cazul, datele celei de-a doua persoane cu care sau pentru care acționează proprietarul.
           </p>
           <p>
             <strong>Documentele trimise prin link</strong>: pozele și PDF-urile pe care le încarci la cererea agenției, de
@@ -90,6 +94,12 @@ export default function ConfidentialitatePage() {
               nr. 129/2019 (lit. c), pentru că proprietarul este vânzătorul;
             </li>
             <li>
+              <strong>contractul de reprezentare</strong>: încheierea contractului (lit. b); la vânzare, precum și la închiriere
+              când chiria lunară este de cel puțin 10.000 de euro, și obligația legală din Legea nr. 129/2019 (lit. c).
+              Prelucrarea pentru marketing și statistică și promovarea imobilului pe portaluri imobiliare
+              se fac numai cu acordul tău (lit. a), pe care îl poți retrage oricând;
+            </li>
+            <li>
               <strong>rezervarea și contractul de închiriere</strong>: încheierea contractului (lit. b); când chiria lunară este de cel
               puțin 10.000 de euro, și obligația legală din Legea nr. 129/2019 (lit. c);
             </li>
@@ -104,7 +114,8 @@ export default function ConfidentialitatePage() {
           </ul>
           <p>
             La rezervări, la contractul de închiriere și la fișa de vizionare, CNP-ul și actul de identitate sunt obligatorii: fără ele nu putem încheia
-            documentul. Formularul
+            documentul. CNP-ul și
+            actul de identitate sunt obligatorii și la contractul de reprezentare. Formularul
             de cerere este protejat împotriva spamului cu Cloudflare Turnstile.
           </p>
         </Section>
@@ -113,7 +124,9 @@ export default function ConfidentialitatePage() {
           <p>
             Datele sunt stocate la Cloudflare, furnizorul serviciului care găzduiește cererile și documentele. Pot fi
             transmise, după caz, proprietarului proprietății pentru care ai cerut vizionarea, partenerilor și
-            furnizorilor de servicii ai agenției și autorităților publice, când legea o cere.
+            furnizorilor de servicii ai agenției și autorităților publice, când legea o cere. La contractul de
+            reprezentare, dacă ești de acord cu promovarea, unele dintre datele tale pot ajunge pe portaluri imobiliare,
+            în softuri imobiliare și la persoanele interesate de imobil.
           </p>
         </Section>
 
@@ -126,7 +139,7 @@ export default function ConfidentialitatePage() {
             </li>
             <li>
               <strong>Contractele cu proprietarii</strong>: 5 ani de la încetarea contractului cu agenția, cu aceeași regulă
-              din art. 21 din Legea nr. 129/2019 ca la rezervări.
+              din art. 21 din Legea nr. 129/2019 ca la rezervări. Contractele de reprezentare se păstrează la fel.
             </li>
             <li>
               <strong>Documentele trimise prin link</strong>: 5 ani de la data tranzacției, cu aceeași regulă ca la

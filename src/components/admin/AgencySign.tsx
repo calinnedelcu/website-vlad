@@ -2,11 +2,12 @@
 
 import { useRef, useState } from "react";
 import { ApiError, signAsAgency } from "../../lib/api";
-import { canonicalText, getTemplate, sha256Hex, type SignerFields } from "../../lib/documente";
+import { canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
 import type { DocDetail } from "../../lib/documente/api-types";
 import { signerFieldsSchema } from "../../lib/documente/schema";
 import { VERSION_MESSAGE } from "../../lib/pdf/input";
 import { ContractPreview } from "../semnare/ContractPreview";
+import { DocumentView } from "../semnare/DocumentView";
 import { SignatureCanvas, type SignatureValue } from "../semnare/SignatureCanvas";
 import { signatureOk } from "../semnare/signature";
 import { signatureProblem } from "../semnare/state";
@@ -23,10 +24,16 @@ export function AgencySign({ doc, onSigned }: { doc: DocDetail; onSigned: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inflight = useRef(false);
-  // The file never changes, so one loader serves the panel even when the page reloads `doc`. Signing opens only after the upload.
+  // Used only for an uploaded contract. The file never changes, so one loader serves the panel even when the page reloads `doc`. Signing opens only after the upload.
   const [loadFile] = useState(() => async () => (await loadOriginal(doc))!);
 
   const parsed = signerFieldsSchema(doc.kind, "agentie").safeParse({ nume });
+  // What is shown is what gets hashed: the deal and the agency's own name, never the owner's data.
+  const data: DocData = {
+    template: getTemplate(doc.kind),
+    deal: doc.dealFields,
+    signers: { agentie: (parsed.success ? parsed.data : { nume }) as unknown as SignerFields },
+  };
   const sigProblem = signatureProblem(sig.points, sig.png);
   const ready = parsed.success && consent && signatureOk(sig.points, sig.png) && !busy;
 
@@ -39,7 +46,6 @@ export function AgencySign({ doc, onSigned }: { doc: DocDetail; onSigned: () => 
     setError(null);
     try {
       const fields = parsed.data as Record<string, string>;
-      const data = { template: getTemplate(doc.kind), deal: doc.dealFields, signers: { agentie: fields as unknown as SignerFields } };
       const textSha256 = await sha256Hex(canonicalText(data, "agentie"));
       await signAsAgency(doc.documentId, { fields, consent: true, signaturePng: sig.png, points: sig.points, textSha256 });
       onSigned();
@@ -55,7 +61,7 @@ export function AgencySign({ doc, onSigned }: { doc: DocDetail; onSigned: () => 
 
   return (
     <form onSubmit={submit} noValidate className="border-line space-y-4 border p-4">
-      <ContractPreview load={loadFile} />
+      {doc.kind === "contract_proprietar" ? <ContractPreview load={loadFile} /> : <DocumentView data={data} role="agentie" />}
       <label className="text-ink-soft block text-sm">
         Numele reprezentantului agenției
         <input className={INPUT} value={nume} disabled={busy} onChange={(e) => setNume(e.target.value)} />

@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { canonicalText, sha256Hex } from "../../src/lib/documente/canonical";
-import { getTemplate } from "../../src/lib/documente";
+import { ACORD, getTemplate } from "../../src/lib/documente";
 import type { DocDetail } from "../../src/lib/documente/api-types";
 import worker from "../src/index";
 
@@ -647,5 +647,78 @@ describe("contract_inchiriere", () => {
 
   it("is refused without the rent", async () => {
     expect((await create({ ...rent, chirie: "" })).status).toBe(400);
+  });
+});
+
+describe("contract_reprezentare", () => {
+  const template = getTemplate("contract_reprezentare");
+  const repDeal = { ...Object.fromEntries(template.dealKeys.map((k) => [k, `val-${k}`])), comisionFix: "1500" };
+  const agency = { nume: "Vlad Nedelcu" };
+  const owner = person("Maria Ionescu", { acordDate: ACORD[0], acordPromovare: ACORD[0] });
+
+  async function create(): Promise<{ id: string; token: string }> {
+    const res = await admin("POST", "/admin/documents", { kind: "contract_reprezentare", propertyTitle: "Apartament 3 camere", deal: repDeal });
+    expect(res.status).toBe(201);
+    const b = (await res.json()) as Created;
+    return { id: b.id, token: b.links[0].token };
+  }
+  const textHash = (signers: Record<string, Record<string, string>>, viewer?: "proprietar" | "agentie") =>
+    sha256Hex(canonicalText({ template, deal: repDeal, signers: signers as never }, viewer));
+  const body = async (role: "proprietar" | "agentie", fields: Record<string, string>) => ({
+    fields,
+    consent: true,
+    signaturePng: png(),
+    points: 40,
+    textSha256: await textHash({ [role]: fields }, role),
+  });
+  const ownerSign = async (token: string, fields: Record<string, string> = owner) =>
+    call(`/sign/${token}`, { method: "POST", body: JSON.stringify(await body("proprietar", fields)) });
+  const agencySign = async (id: string) => admin("POST", `/admin/documents/${id}/sign`, await body("agentie", agency));
+
+  it.each([
+    ["the owner, then the agency", true],
+    ["the agency, then the owner", false],
+  ])("is completed by %s, and the hash covers both", async (_, ownerFirst) => {
+    const { id, token } = await create();
+    const steps = [() => ownerSign(token), () => agencySign(id)];
+    if (!ownerFirst) steps.reverse();
+    expect((await steps[0]()).status).toBe(201);
+    expect((await detail(id)).status).toBe("partial");
+    expect((await steps[1]()).status).toBe(201);
+    const d = await detail(id);
+    expect(d.status).toBe("semnat");
+    expect(d.documentSha256).toBe(await textHash({ proprietar: owner, agentie: agency }));
+    const download = await call(`/sign/${token}/document`);
+    expect(download.status).toBe(200);
+    expect(Object.keys(((await download.json()) as { signatures: object }).signatures).sort()).toEqual(["agentie", "proprietar"]);
+  });
+
+  it("needs no file: it is ready to sign and has none to serve", async () => {
+    const { token } = await create();
+    expect(((await (await call(`/sign/${token}`)).json()) as { fileReady: boolean }).fileReady).toBe(true);
+    const file = await call(`/sign/${token}/file`);
+    expect(file.status).toBe(404);
+    expect(await code(file)).toBe("fisier_lipsa");
+  });
+
+  it("refuses the owner without a valid answer to both consent questions", async () => {
+    const { id, token } = await create();
+    for (const key of ["acordDate", "acordPromovare"]) {
+      const missing: Record<string, string> = { ...owner };
+      delete missing[key];
+      for (const fields of [missing, { ...owner, [key]: "" }, { ...owner, [key]: "Poate" }]) {
+        const res = await ownerSign(token, fields);
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({ mesaj: "Câmpurile semnatarului nu sunt valide." });
+      }
+    }
+    expect((await detail(id)).status).toBe("trimis");
+  });
+
+  it("accepts an owner who answers no to both", async () => {
+    const { id, token } = await create();
+    const no = { ...owner, acordDate: ACORD[1], acordPromovare: ACORD[1] };
+    expect((await ownerSign(token, no)).status).toBe(201);
+    expect((await detail(id)).signers.find((s) => s.role === "proprietar")!.fields).toEqual(no);
   });
 });

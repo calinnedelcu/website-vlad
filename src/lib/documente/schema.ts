@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parseEuro } from "./chirie";
 import { getTemplate, signerKeysFor } from "./index";
 import { normalizeText } from "./text";
-import type { DocKind, SignerRole } from "./types";
+import { ACORD, type DocKind, type SignerRole } from "./types";
 
 /** A Romanian mobile (071-079) or landline (02x, 03x), or a foreign number with its country code. Spaces, dots, dashes and "(0)" are allowed. */
 export function isValidPhone(input: string): boolean {
@@ -85,6 +85,8 @@ const signerShape = {
   telefon: phone,
   email,
   sursa: short,
+  acordDate: z.enum(ACORD),
+  acordPromovare: z.enum(ACORD),
 };
 
 /** Exactly the template's `signerKeys`, or the role's own keys when `role` is given (all required except `sursa`); unknown keys rejected. */
@@ -116,14 +118,27 @@ const rentalShape: Record<string, z.ZodType> = {
   persoaneMax: upTo(50),
   plataLaSemnare: text(1, 1000),
 };
+/** The long fields stay well under the Worker's 32 KB body limit together. */
+const representationShape: Record<string, z.ZodType> = {
+  descriere: text(1, 2000),
+  vicii: text(1, 1000),
+  modificari: text(1, 3000),
+  comisionFix: text(1, 20).refine((s) => parseEuro(s) !== null),
+};
+/** Kinds where every field but the contract number is required, with the fields that are not plain text up to 300 chars. */
+const requiredShapes: Partial<Record<DocKind, Record<string, z.ZodType>>> = {
+  contract_inchiriere: rentalShape,
+  contract_reprezentare: representationShape,
+};
 
 /** Exactly the template's `dealKeys`, each optional text up to 300 chars; unknown keys rejected. The owner contract's two keys are required, and so is
- * everything in the rental contract except its number; its payment clause may be longer. */
+ * everything in the rental and representation contracts except the number; a few of their fields may be longer. */
 export function dealFieldsSchema(kind: DocKind) {
   const shape: Record<string, z.ZodType> = {};
+  const required = requiredShapes[kind];
   for (const key of getTemplate(kind).dealKeys) {
-    if (kind === "contract_inchiriere" && key !== "nrContract") {
-      shape[key] = rentalShape[key] ?? text(1, 300);
+    if (required && key !== "nrContract") {
+      shape[key] = required[key] ?? text(1, 300);
       continue;
     }
     shape[key] = key in contractDealShape ? contractDealShape[key as keyof typeof contractDealShape] : (key === "iban" ? iban : text(0, 300)).optional();

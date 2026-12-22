@@ -78,6 +78,8 @@ const FIELD_MESSAGE: Record<string, string> = {
   telefon: "Telefon invalid (de exemplu 0712 345 678; din străinătate, cu prefixul țării, ex. +49 30 1234567).",
   email: "Email invalid (de exemplu nume@exemplu.ro).",
   sursa: "Sursa e prea lungă (maxim 300 de caractere).",
+  acordDate: "Alege da sau nu.",
+  acordPromovare: "Alege da sau nu.",
 };
 
 /** First zod issue per field, as a short Romanian message. */

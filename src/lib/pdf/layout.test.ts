@@ -85,7 +85,7 @@ describe("layoutDocument", () => {
     expect(winter).toContain("15.01.2026, 10:30");
   });
 
-  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere"] as DocKind[])(
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare"] as DocKind[])(
     "no line exceeds the page width (%s)",
     (kind) => {
       const d = data(kind);
@@ -113,7 +113,7 @@ describe("layoutDocument", () => {
     expect(lines.some((l) => l.includes("\n"))).toBe(false);
   });
 
-  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere"] as DocKind[])(
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare"] as DocKind[])(
     "reserves a signature image with name and date for every signer (%s)",
     (kind) => {
       const d = data(kind, "Ion Popescu");
@@ -132,6 +132,17 @@ describe("layoutDocument", () => {
       expect(page.length).toBeGreaterThan(0);
       const last = page[page.length - 1];
       expect(last.bold && last.size >= 11).toBe(false);
+    }
+  });
+
+  it("a heading followed by another heading does not end a page, wherever the page breaks", () => {
+    const d = data("contract_reprezentare");
+    for (let n = 0; n < 60; n++) {
+      d.deal.descriere = Array(n + 1).fill("rând").join("\n");
+      for (const page of layoutDocument(d, evidence(d), measure, PAGE_W)) {
+        const last = page[page.length - 1];
+        expect(last.bold && last.size >= 11, `${n}: ${last.text}`).toBe(false);
+      }
     }
   });
 });

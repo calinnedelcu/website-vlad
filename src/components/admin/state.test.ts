@@ -3,6 +3,8 @@ import { ApiError } from "../../lib/api";
 import type { DocSummary, RequestRow } from "../../lib/documente/api-types";
 import { getTemplate } from "../../lib/documente";
 import {
+  dealForKind,
+  dealForProperty,
   dealLabel,
   docBadges,
   filterDocs,
@@ -68,9 +70,9 @@ describe("filters", () => {
 
 describe("property picker", () => {
   const list: PickerProperty[] = [
-    { slug: "a", status: "disponibil", title: "A", deal: "vanzare", price: { amount: 250000, currency: "EUR" } },
-    { slug: "b", status: "disponibil", title: "B", deal: "inchiriere", price: { amount: 900, currency: "EUR", period: "luna" } },
-    { slug: "c", status: "disponibil", title: "C", deal: "vanzare", price: { amount: 0, currency: "EUR", onRequest: true } },
+    { slug: "a", status: "disponibil", title: "A", kind: "apartament", specs: { surface: 72, rooms: 3 }, deal: "vanzare", price: { amount: 250000, currency: "EUR" } },
+    { slug: "b", status: "disponibil", title: "B", kind: "birouri", specs: { surface: 40 }, deal: "inchiriere", price: { amount: 900, currency: "EUR", period: "luna" } },
+    { slug: "c", status: "disponibil", title: "C", kind: "teren", specs: { surface: 26620 }, deal: "vanzare", price: { amount: 0, currency: "EUR", onRequest: true } },
   ];
   it("offers only active properties (available or reserved), never sold or rented", () => {
     const mixed: PickerProperty[] = [
@@ -104,14 +106,107 @@ describe("property picker", () => {
     expect(propertiesForKind("contract_inchiriere", list).map((p) => p.slug)).toEqual(["b"]);
     expect(prefillDeal("contract_inchiriere", list[1])).toEqual({ chirie: "900" });
   });
-  it("every rental contract field has a label", () => {
-    for (const k of getTemplate("contract_inchiriere").dealKeys) expect(dealLabel(k)).not.toBe(k);
+  it("every rental and representation contract field has a label", () => {
+    for (const kind of ["contract_inchiriere", "contract_reprezentare"] as const) {
+      for (const k of getTemplate(kind).dealKeys) expect(dealLabel(k)).not.toBe(k);
+    }
   });
   it("maps a request to a kind from its type and the property's deal", () => {
     expect(kindForRequest("vizionare", "vanzare")).toBe("fisa_vizionare");
     expect(kindForRequest("rezervare", "vanzare")).toBe("rezervare_vanzare");
     expect(kindForRequest("rezervare", "inchiriere")).toBe("rezervare_inchiriere");
     expect(kindForRequest("rezervare", undefined)).toBe("rezervare_vanzare");
+  });
+});
+
+describe("representation contract", () => {
+  const flat: PickerProperty = {
+    slug: "a",
+    status: "disponibil",
+    title: "A",
+    kind: "penthouse",
+    deal: "vanzare",
+    price: { amount: 250000, currency: "EUR" },
+    specs: { surface: 72.5, land: 1200, rooms: 3, baths: 2, floor: "2 / 5", year: 1985, parking: 1 },
+  };
+  const secret: PickerProperty = { ...flat, slug: "s", kind: "teren", price: { ...flat.price, onRequest: true }, specs: { surface: 0, land: 26620 } };
+  const kind = "contract_reprezentare";
+
+  it("offers every active property", () => {
+    const list = [flat, { ...flat, slug: "r", deal: "inchiriere" as const }, { ...flat, slug: "v", status: "vandut" as const }];
+    expect(propertiesForKind(kind, list).map((p) => p.slug)).toEqual(["a", "r"]);
+  });
+  it("takes the contract type, price, property type and description from the portfolio", () => {
+    expect(prefillDeal(kind, flat)).toEqual({
+      tipContract: "vânzare",
+      pretOferta: "250.000 Euro",
+      tipImobil: "apartament",
+      descriere: "Suprafață: 72,5 mp\nTeren: 1200 mp\nCamere: 3\nBăi: 2\nEtaj: 2 / 5\nAn construcție: 1985\nLocuri de parcare: 1",
+    });
+    const rent = prefillDeal(kind, { ...flat, deal: "inchiriere", price: { amount: 900, currency: "EUR", period: "luna" } });
+    expect(rent).toMatchObject({ tipContract: "închiriere", pretOferta: "900 Euro pe lună" });
+    expect(prefillDeal(kind, null)).toEqual({});
+  });
+  it("without a public price still fills the rest, and skips a spec that is 0", () => {
+    expect(prefillDeal(kind, secret)).toEqual({ tipContract: "vânzare", tipImobil: "teren", descriere: "Teren: 26.620 mp" });
+    expect(prefillDeal(kind, { ...secret, specs: { surface: 0 } })).not.toHaveProperty("descriere");
+  });
+  it("maps every property kind to the contract's wording", () => {
+    const type = (k: PickerProperty["kind"]) => prefillDeal(kind, { ...flat, kind: k }).tipImobil;
+    expect(type("apartament")).toBe("apartament");
+    for (const k of ["casa", "vila", "hala"] as const) expect(type(k)).toBe("teren + construcții");
+    expect(type("birouri")).toBe("birouri");
+    expect(type("spatiu comercial")).toBe("spațiu comercial");
+  });
+
+  it("leaving a property drops everything about it and its owner, and keeps the contract's number, date and account", () => {
+    const own = { nrContract: "12", dataContract: "22.12.2026", contBancar: "RO1" };
+    const deal = { ...Object.fromEntries(getTemplate(kind).dealKeys.map((k) => [k, "A"])), ...own };
+    const rest = { ...dealForKind("fisa_vizionare", kind, {}, null), ...own };
+    expect(dealForProperty(kind, deal, secret, true)).toEqual({ ...rest, ...prefillDeal(kind, secret) });
+    expect(dealForProperty(kind, deal, null, true)).toEqual(rest);
+  });
+  it("picking the first property keeps what Vlad already typed", () => {
+    expect(dealForProperty(kind, { adresa: "Str. A 1", vicii: "igrasie" }, flat, false)).toEqual({ ...prefillDeal(kind, flat), adresa: "Str. A 1", vicii: "igrasie" });
+  });
+  it("the reservations keep the earlier price when the new property has none", () => {
+    expect(dealForProperty("rezervare_vanzare", { pret: "1", adresa: "x" }, flat, true)).toEqual({ pret: "250.000", adresa: "x" });
+    expect(dealForProperty("rezervare_vanzare", { pret: "1" }, secret, true)).toEqual({ pret: "1" });
+    expect(dealForProperty("rezervare_vanzare", { pret: "1" }, null, true)).toEqual({ pret: "1" });
+  });
+
+  it("an address or registry number typed under another kind does not follow into it", () => {
+    const typed = { nrContract: "12", adresa: "Str. A 1", nrCF: "1", nrCadastru: "2" };
+    const sale = dealForProperty("rezervare_vanzare", typed, secret, true);
+    const repr = dealForKind("rezervare_vanzare", kind, sale, secret);
+    expect(repr.nrContract).toBe("12");
+    for (const k of ["adresa", "nrCF", "nrCadastru"]) expect(repr).not.toHaveProperty(k);
+  });
+  it("leaves the beneficial owner for Vlad to state", () => {
+    expect(dealForKind("fisa_vizionare", kind, {}, null)).not.toHaveProperty("beneficiarReal");
+  });
+
+  it("starts with its defaults, and no default leaks into another kind", () => {
+    const rental = dealForKind("rezervare_vanzare", "contract_inchiriere", {}, null);
+    expect(rental).toEqual({ durataLuni: "12", ziuaPlatii: "15", persoaneMax: "2" });
+    const repr = dealForKind("contract_inchiriere", kind, { ...rental, adresa: "Str. A 1", chirie: "900" }, flat);
+    expect(repr).toEqual({
+      calitate: "proprietar",
+      adresaCorespondenta: "aceeași cu adresa de domiciliu",
+      altiClienti: "nu este cazul",
+      persoaneReprezentate: "nu este cazul",
+      alteDateCadastrale: "nu este cazul",
+      modificari: "nu este cazul",
+      contBancar: "cel indicat pe factură",
+      ...prefillDeal(kind, flat),
+    });
+    expect(dealForKind(kind, "rezervare_vanzare", { ...repr, adresa: "Str. A 1" }, flat)).toEqual({ adresa: "Str. A 1", pret: "250.000" });
+  });
+  it("every default belongs to the kind's own fields", () => {
+    for (const k of ["contract_inchiriere", kind] as const) {
+      const keys = getTemplate(k).dealKeys;
+      for (const d of Object.keys(dealForKind("fisa_vizionare", k, {}, null))) expect(keys).toContain(d);
+    }
   });
 });
 

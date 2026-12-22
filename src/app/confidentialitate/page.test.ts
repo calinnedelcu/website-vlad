@@ -44,6 +44,20 @@ describe("privacy page", () => {
     expect(text).toContain("art. 21 din Legea nr. 129/2019 ca la rezervări");
   });
 
+  it("covers the representation contract: data, consent, mandatory ID and retention", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
+    const page = (await import("./page")).default;
+    const text = renderToStaticMarkup(createElement(page)).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("La contractul de reprezentare, proprietarul dă numele, CNP-ul, seria și numărul actului de identitate, cetățenia, domiciliul, telefonul și emailul, ca la rezervarea de vânzare, și răspunde la două întrebări de consimțământ");
+    expect(text).toContain("adresa, numerele de carte funciară și cadastral, descrierea, viciile cunoscute");
+    expect(text).toContain("datele celei de-a doua persoane cu care sau pentru care acționează proprietarul");
+    expect(text).toContain("contractul de reprezentare: încheierea contractului (lit. b); la vânzare, precum și la închiriere când chiria lunară este de cel puțin 10.000 de euro, și obligația legală din Legea nr. 129/2019 (lit. c)");
+    expect(text).toContain("dacă ești de acord cu promovarea, unele dintre datele tale pot ajunge pe portaluri imobiliare, în softuri imobiliare și la persoanele interesate de imobil");
+    expect(text).toContain("marketing și statistică și promovarea imobilului pe portaluri imobiliare se fac numai cu acordul tău (lit. a), pe care îl poți retrage oricând");
+    expect(text).toContain("CNP-ul și actul de identitate sunt obligatorii și la contractul de reprezentare");
+    expect(text).toContain("Contractele de reprezentare se păstrează la fel");
+  });
+
   it("covers the rental contract: data, legal basis and retention", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
     const page = (await import("./page")).default;

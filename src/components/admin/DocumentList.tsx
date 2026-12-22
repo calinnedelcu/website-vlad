@@ -30,7 +30,7 @@ export function DocumentList({ docs }: { docs: DocSummary[] }) {
             className="hover:bg-paper-deep/40 grid gap-2 px-1 py-4 md:grid-cols-[2fr_1.5fr_1fr_auto] md:items-center md:gap-6"
           >
             <span className="text-ink">{d.propertyTitle}</span>
-            <span className="text-ink-soft text-sm">{d.clientName ?? (d.kind === "contract_proprietar" ? "Proprietar necompletat încă" : "Client necompletat încă")}</span>
+            <span className="text-ink-soft text-sm">{d.clientName ?? (d.kind === "contract_proprietar" || d.kind === "contract_reprezentare" ? "Proprietar necompletat încă" : "Client necompletat încă")}</span>
             <span className="text-muted text-sm">{fmtDate(d.createdAt)}</span>
             <Badges doc={d} />
           </Link>

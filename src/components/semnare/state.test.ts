@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../lib/api";
+import { ACORD } from "../../lib/documente";
 import { signerFieldsSchema } from "../../lib/documente/schema";
 import { VERSION_MESSAGE } from "../../lib/pdf/input";
 import {
@@ -110,6 +111,13 @@ describe("fieldErrors", () => {
 
   it("is empty for valid data", () => {
     expect(errorsOf(ok)).toEqual({});
+  });
+
+  it("asks for an answer to each GDPR question; a \"Nu\" is an answer", () => {
+    const owner = signerFieldsSchema("contract_reprezentare", "proprietar");
+    const none = owner.safeParse({ ...ok, acordDate: "", acordPromovare: "" });
+    expect(none.success ? {} : fieldErrors(none.error.issues)).toEqual({ acordDate: "Alege da sau nu.", acordPromovare: "Alege da sau nu." });
+    expect(owner.safeParse({ ...ok, acordDate: ACORD[1], acordPromovare: ACORD[1] }).success).toBe(true);
   });
 
   it("maps each failing field to its own Romanian message", () => {

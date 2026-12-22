@@ -1,5 +1,6 @@
 import { contractInchiriere } from "./templates/contract-inchiriere";
 import { contractProprietar } from "./templates/contract-proprietar";
+import { contractReprezentare } from "./templates/contract-reprezentare";
 import { fisaVizionare } from "./templates/fisa-vizionare";
 import { rezervareInchiriere } from "./templates/rezervare-inchiriere";
 import { rezervareVanzare } from "./templates/rezervare-vanzare";
@@ -13,6 +14,7 @@ export const templates: Record<DocKind, Template> = {
   rezervare_inchiriere: rezervareInchiriere,
   contract_inchiriere: contractInchiriere,
   contract_proprietar: contractProprietar,
+  contract_reprezentare: contractReprezentare,
 };
 
 export function getTemplate(kind: DocKind): Template {

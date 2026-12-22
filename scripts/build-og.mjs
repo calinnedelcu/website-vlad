@@ -112,6 +112,7 @@ for (const [slug, title] of [
   ["rezervare-inchiriere", "Rezervare de închiriere"],
   ["contract-inchiriere", "Contract de închiriere"],
   ["contract-proprietar", "Contract cu proprietarul"],
+  ["contract-reprezentare", "Contract de reprezentare"],
 ]) {
   await card(`public/og-semneaza-${slug}.jpg`, {
     eyebrowText: "SEMNEAZĂ ONLINE · VLAD NEDELCU",

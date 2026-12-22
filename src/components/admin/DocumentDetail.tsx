@@ -143,7 +143,7 @@ export function DocumentDetail() {
                     IP: {s.ip ?? "necunoscut"}
                   </p>
                 ) : d.status === "anulat" ? null : agency ? (
-                  d.fileUploaded && (
+                  (d.kind !== "contract_proprietar" || d.fileUploaded) && (
                     <button type="button" className={BUTTON} onClick={() => setAgencyOpen((o) => !o)}>
                       Semnează ca agenție
                     </button>
@@ -286,5 +286,7 @@ const FIELD_LABEL: Record<string, string> = {
   telefon: "Telefon",
   email: "Email",
   sursa: "Sursa",
+  acordDate: "Acordul pentru prelucrarea datelor",
+  acordPromovare: "Acordul pentru promovare",
 };
 const dealLabelOrField = (k: string): string => FIELD_LABEL[k] ?? k;
