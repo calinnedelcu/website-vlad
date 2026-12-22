@@ -6,10 +6,12 @@ import { canonicalText, getTemplate, sha256Hex, type SignerFields } from "../../
 import type { DocDetail } from "../../lib/documente/api-types";
 import { signerFieldsSchema } from "../../lib/documente/schema";
 import { VERSION_MESSAGE } from "../../lib/pdf/input";
+import { ContractPreview } from "../semnare/ContractPreview";
 import { SignatureCanvas, type SignatureValue } from "../semnare/SignatureCanvas";
 import { signatureOk } from "../semnare/signature";
 import { signatureProblem } from "../semnare/state";
 import { useAdmin } from "./AdminShell";
+import { loadOriginal } from "./files";
 import { BUTTON, INPUT } from "./ui";
 
 /** Vlad signs a contract for the agency: name, consent and signature, hashed exactly as the signing page does. */
@@ -21,6 +23,8 @@ export function AgencySign({ doc, onSigned }: { doc: DocDetail; onSigned: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inflight = useRef(false);
+  // The file never changes, so one loader serves the panel even when the page reloads `doc`. Signing opens only after the upload.
+  const [loadFile] = useState(() => async () => (await loadOriginal(doc))!);
 
   const parsed = signerFieldsSchema(doc.kind, "agentie").safeParse({ nume });
   const sigProblem = signatureProblem(sig.points, sig.png);
@@ -51,6 +55,7 @@ export function AgencySign({ doc, onSigned }: { doc: DocDetail; onSigned: () => 
 
   return (
     <form onSubmit={submit} noValidate className="border-line space-y-4 border p-4">
+      <ContractPreview load={loadFile} />
       <label className="text-ink-soft block text-sm">
         Numele reprezentantului agenției
         <input className={INPUT} value={nume} disabled={busy} onChange={(e) => setNume(e.target.value)} />

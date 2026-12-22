@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   apiAvailable,
@@ -17,6 +17,7 @@ import { canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields 
 import { signerFieldsSchema } from "../../lib/documente/schema";
 import { FileMismatchError, saveBytes, TemplateVersionError, toPdfInput, verifyOriginal, VERSION_MESSAGE } from "../../lib/pdf/input";
 import { formatSize } from "../../lib/size";
+import { ContractPreview } from "./ContractPreview";
 import { DocumentView } from "./DocumentView";
 import { SignatureCanvas, type SignatureValue } from "./SignatureCanvas";
 import { signatureOk } from "./signature";
@@ -141,6 +142,13 @@ export function SignFlow() {
   }
 }
 
+/** The uploaded contract, checked against the hash that gets signed. */
+async function loadContract(token: string, sha256: string): Promise<Uint8Array> {
+  const bytes = await getContractFile(token);
+  await verifyOriginal(bytes, sha256);
+  return bytes;
+}
+
 /** Downloads the document as it is now: final once everyone signed, otherwise marked as still being signed. */
 function Download({ token, complete }: { token: string; complete: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -154,11 +162,7 @@ function Download({ token, complete }: { token: string; complete: boolean }) {
       const { renderPdf } = await import("../../lib/pdf/render");
       const signatures = Object.fromEntries(Object.entries(doc.signatures).map(([r, b64]) => [r, base64ToBytes(b64)]));
       const { data, evidence, withheld } = toPdfInput(doc);
-      let original: Uint8Array | undefined;
-      if (doc.kind === "contract_proprietar") {
-        original = await getContractFile(token);
-        await verifyOriginal(original, doc.deal.fileSha256);
-      }
+      const original = doc.kind === "contract_proprietar" ? await loadContract(token, doc.deal.fileSha256) : undefined;
       const pdf = await renderPdf(data, evidence, signatures, withheld, original);
       saveBytes(doc.status === "semnat" ? "document-semnat.pdf" : "document-in-curs-de-semnare.pdf", pdf, "application/pdf");
     } catch (e) {
@@ -205,6 +209,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
   const sigProblem = signatureProblem(sig.points, sig.png);
   const firstBad = template.signerKeys.find((k) => errors[k]);
   const isContract = info.kind === "contract_proprietar";
+  const loadFile = useCallback(() => loadContract(token, info.deal.fileSha256), [token, info.deal.fileSha256]);
   const hint = submitHint({
     invalidField: firstBad ? LABEL[firstBad] : null,
     consent,
@@ -273,6 +278,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
         <p className="text-ink-soft mt-3">Completează datele tale, citește documentul și semnează cu degetul.</p>
       </div>
 
+      {isContract && <ContractPreview load={loadFile} />}
       {isContract && (
         <div className="border-line space-y-3 border p-4">
           <a href={contractFileUrl(token)} target="_blank" rel="noopener" className="text-ink underline underline-offset-4">
