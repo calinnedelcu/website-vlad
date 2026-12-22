@@ -13,7 +13,7 @@ import {
   postSign,
   type SignInfo,
 } from "../../lib/api";
-import { canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
+import { ACORD, canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
 import { signerFieldsSchema } from "../../lib/documente/schema";
 import { FileMismatchError, saveBytes, TemplateVersionError, toPdfInput, verifyOriginal, VERSION_MESSAGE } from "../../lib/pdf/input";
 import { formatSize } from "../../lib/size";
@@ -52,6 +52,15 @@ const LABEL: Record<string, string> = {
   telefon: "Telefon",
   email: "Email",
   sursa: "Sursa (de unde ați auzit prima oară de proprietate)",
+  acordDate: "Acordul pentru prelucrarea datelor",
+  acordPromovare: "Acordul pentru promovare",
+};
+/** Fields answered with one of `ACORD` instead of typed. */
+const QUESTION: Record<string, string> = {
+  acordDate:
+    "Sunteți de acord cu prelucrarea și stocarea datelor cu caracter personal în scopul realizării contractului de reprezentare exclusivă, în scopuri statistice și de marketing, pentru evaluare?",
+  acordPromovare:
+    "Sunteți de acord cu utilizarea anumitor date cu caracter personal în scopul promovării imobilului pe portaluri imobiliare, în softuri imobiliare și în informări către persoane interesate de imobil?",
 };
 const AUTO = { nume: "name", telefon: "tel", email: "email", domiciliu: "street-address" };
 const INPUT = "border-line bg-paper text-ink mt-1 block w-full border px-3 py-3 text-base";
@@ -293,7 +302,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       )}
 
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-        {template.signerKeys.map((k) => {
+        {template.signerKeys.filter((k) => !(k in QUESTION)).map((k) => {
           const msg = touched[k] ? errors[k] : undefined;
           return (
             <label key={k} className={`text-ink-soft text-sm ${k === "domiciliu" || k === "sursa" ? "sm:col-span-2" : ""}`}>
@@ -317,6 +326,35 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
                 </span>
               )}
             </label>
+          );
+        })}
+        {template.signerKeys.filter((k) => k in QUESTION).map((k) => {
+          const msg = touched[k] ? errors[k] : undefined;
+          return (
+            <fieldset key={k} className="min-w-0 sm:col-span-2" aria-describedby={msg ? `err-${k}` : undefined}>
+              <legend className="text-ink-soft text-sm">{QUESTION[k]}</legend>
+              <div className="mt-2 flex flex-wrap gap-3">
+                {ACORD.map((a) => (
+                  <label key={a} className={`text-ink flex cursor-pointer items-center gap-3 border px-4 py-3 text-sm ${msg ? "border-bronze" : "border-line"}`}>
+                    <input
+                      type="radio"
+                      name={k}
+                      className="size-5 shrink-0"
+                      required
+                      checked={values[k] === a}
+                      onChange={() => setValues((v) => ({ ...v, [k]: a }))}
+                      onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
+                    />
+                    {a}
+                  </label>
+                ))}
+              </div>
+              {msg && (
+                <p id={`err-${k}`} className="text-bronze mt-1 text-sm">
+                  {msg}
+                </p>
+              )}
+            </fieldset>
           );
         })}
       </fieldset>

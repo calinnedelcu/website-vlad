@@ -11,18 +11,23 @@ import { properties } from "../../lib/properties";
 import { useAdmin } from "./AdminShell";
 import { checkContractFile, readFile } from "./contractFile";
 import { LinkCard } from "./LinkCard";
-import { dealLabel, KIND_LABEL, kindForRequest, prefillDeal, propertiesForKind } from "./state";
+import { dealForKind, dealForProperty, dealLabel, KIND_LABEL, kindForRequest, prefillDeal, propertiesForKind } from "./state";
 import { PdfPicker } from "./PdfPicker";
 import { PropertyPicker, pickedTitle, type PickedProperty } from "./PropertyPicker";
 import { BUTTON, BUTTON_LINE, INPUT } from "./ui";
 import { useLoad } from "./useLoad";
 
-const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "fisa_vizionare", "contract_proprietar"];
-const WIDE = new Set(["adresa", "observatii", "iban", "titularCont", "sursaPlata"]);
-/** Suggestions for the payment source; Vlad can still type anything. */
-const SURSA_PLATA = ["surse proprii", "credit imobiliar", "parte din surse proprii, parte din credit imobiliar"];
-/** What the agency's Word contract has filled in; Vlad can change each. */
-const RENTAL_DEFAULTS: Record<string, string> = { durataLuni: "12", ziuaPlatii: "15", persoaneMax: "2" };
+const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "fisa_vizionare", "contract_proprietar"];
+const WIDE = new Set([
+  "adresa", "observatii", "iban", "titularCont", "sursaPlata",
+  "calitate", "adresaCorespondenta", "altiClienti", "persoaneReprezentate", "pretOferta", "alteDateCadastrale", "descriere", "vicii", "beneficiarReal", "modificari",
+]);
+const MULTILINE = new Set(["observatii", "descriere", "vicii", "modificari"]);
+/** Suggestions per field; Vlad can still type anything. */
+const SUGGESTIONS: Record<string, string[]> = {
+  sursaPlata: ["surse proprii", "credit imobiliar", "parte din surse proprii, parte din credit imobiliar"],
+  tipImobil: ["apartament", "teren", "teren + construcții", "construcții + drept de folosință teren"],
+};
 /** Written by `plataLaSemnare`, not typed. */
 const RENTAL_COMPUTED = new Set(["chirieLitere", "plataLaSemnare"]);
 const OWNER_LABEL: Record<string, string> = { nume: "Numele proprietarului", telefon: "Telefonul proprietarului" };
@@ -76,30 +81,37 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
 
   const template = getTemplate(kind);
   const rental = kind === "contract_inchiriere";
+  const representation = kind === "contract_reprezentare";
   const plata = rental ? plataLaSemnare({ chirie: deal.chirie ?? "", luniGarantie, ultimaLuna }) : null;
 
   const changeKind = (k: DocKind) => {
     const keep = prop && propertiesForKind(k, [prop]).length ? prop : null;
-    const keys = new Set(getTemplate(k).dealKeys);
-    const kept = Object.fromEntries(Object.entries(deal).filter(([key, v]) => v.trim() && v !== (rental ? RENTAL_DEFAULTS[key] : undefined) && keys.has(key) && key !== "pret" && key !== "chirie"));
     setKind(k);
     setFile(null); // the file input unmounts with the contract fieldset: never submit a file it no longer shows
     setPicked((v) => ({ ...v, prop: keep }));
-    setDeal({ ...(k === "contract_inchiriere" ? RENTAL_DEFAULTS : {}), ...kept, ...prefillDeal(k, keep) });
+    setDeal(dealForKind(kind, k, deal, keep));
   };
   const pick = (v: PickedProperty) => {
     setPicked(v);
-    if (v.prop && v.prop !== prop) setDeal((d) => ({ ...d, ...prefillDeal(kind, v.prop) }));
+    // Leaving a property (or a free-text one) or picking another; typing the free-text title is neither.
+    if (v.prop !== prop || (custom && !v.custom)) setDeal((d) => dealForProperty(kind, d, v.prop, !!prop || custom));
   };
 
   const propertyTitle = pickedTitle(picked);
 
-  const submitContract = async () => {
-    if (!file) return setError("Alege fișierul PDF al contractului.");
-    // Only what Vlad typed: the schema rejects an empty value.
+  /** The owner's name and phone, only what Vlad typed: the schema rejects an empty value. Null after showing what is wrong. */
+  const ownerPrefill = (): Record<string, string> | null => {
     const typed = Object.fromEntries(Object.entries(owner).filter(([, v]) => v.trim()));
     const prefill = signerFieldsSchema(kind, "proprietar").partial().safeParse(typed);
-    if (!prefill.success) return setError(`Corectează câmpul: ${OWNER_LABEL[String(prefill.error.issues[0]?.path[0])] ?? "proprietar"}.`);
+    if (prefill.success) return prefill.data as Record<string, string>;
+    setError(`Corectează câmpul: ${OWNER_LABEL[String(prefill.error.issues[0]?.path[0])] ?? "proprietar"}.`);
+    return null;
+  };
+
+  const submitContract = async () => {
+    if (!file) return setError("Alege fișierul PDF al contractului.");
+    const proprietar = ownerPrefill();
+    if (!proprietar) return;
     setBusy(true);
     setError(null);
     try {
@@ -111,9 +123,9 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
         propertySlug: custom ? undefined : prop?.slug,
         propertyTitle,
         deal: { fileSha256: check.sha256, fileSize: String(check.size) },
-        prefill: { proprietar: prefill.data as Record<string, string> },
+        prefill: { proprietar },
       });
-      const done: Created = { kind, id: r.id, links: r.links, title: propertyTitle, ownerPhone: prefill.data.telefon as string | undefined };
+      const done: Created = { kind, id: r.id, links: r.links, title: propertyTitle, ownerPhone: proprietar.telefon };
       try {
         await uploadContractFile(r.id, bytes);
         setCreated(done);
@@ -141,17 +153,21 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
       const bad = String(parsed.error.issues[0]?.path[0] ?? "");
       return setError(`Corectează câmpul: ${dealLabel(bad)}.`);
     }
+    const proprietar = representation ? ownerPrefill() : undefined;
+    if (proprietar === null) return;
     setBusy(true);
     setError(null);
     try {
       const r = await createDocument({
         kind,
-        requestId: requestId ?? undefined,
+        // A request is the client's, who is no party to a representation contract.
+        requestId: representation ? undefined : (requestId ?? undefined),
         propertySlug: custom ? undefined : prop?.slug,
         propertyTitle,
         deal: parsed.data as Record<string, string>,
+        prefill: proprietar && { proprietar },
       });
-      setCreated({ kind, id: r.id, links: r.links, title: propertyTitle, clientPhone: request?.phone });
+      setCreated({ kind, id: r.id, links: r.links, title: propertyTitle, clientPhone: request?.phone, ownerPhone: proprietar?.telefon });
     } catch (err) {
       setError(fail(err));
     } finally {
@@ -197,12 +213,19 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
     );
   }
 
+  const ownerFields = (["nume", "telefon"] as const).map((k) => (
+    <label key={k} className="text-ink-soft text-sm">
+      {OWNER_LABEL[k]} (opțional)
+      <input className={INPUT} type={k === "telefon" ? "tel" : "text"} value={owner[k]} onChange={(e) => setOwner((o) => ({ ...o, [k]: e.target.value }))} />
+    </label>
+  ));
+
   return (
     <form onSubmit={submit} noValidate className="space-y-8">
       <h1 className="display-md text-ink">Document nou</h1>
       {request && (
         <p className="text-ink-soft text-sm">
-          Din cererea lui <strong>{request.name}</strong> ({request.phone}).{kind !== "contract_proprietar" && " Datele clientului se completează automat."}
+          Din cererea lui <strong>{request.name}</strong> ({request.phone}).{kind !== "contract_proprietar" && !representation && " Datele clientului se completează automat."}
         </p>
       )}
 
@@ -226,27 +249,23 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
           <div className="sm:col-span-2">
             <PdfPicker label="Fișierul contractului" fileName={file?.name} onPick={(f) => setFile(f ?? null)} />
           </div>
-          {(["nume", "telefon"] as const).map((k) => (
-            <label key={k} className="text-ink-soft text-sm">
-              {OWNER_LABEL[k]} (opțional)
-              <input className={INPUT} type={k === "telefon" ? "tel" : "text"} value={owner[k]} onChange={(e) => setOwner((o) => ({ ...o, [k]: e.target.value }))} />
-            </label>
-          ))}
+          {ownerFields}
         </fieldset>
       ) : (
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
           <legend className="text-ink-soft mb-3 text-sm">
-            {kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"} ({rental ? "toate sunt obligatorii, în afară de nr. contract; " : "doar adresa e obligatorie; ce lași gol rămâne gol în document, iar "}datele nu se mai pot modifica după creare)
+            {kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"} ({rental || representation ? "toate sunt obligatorii, în afară de nr. contract; " : "doar adresa e obligatorie; ce lași gol rămâne gol în document, iar "}datele nu se mai pot modifica după creare)
           </legend>
+          {representation && <p className="text-muted text-sm sm:col-span-2">Persoana trecută la „Împreună cu / pentru” nu semnează pe site.</p>}
           {template.dealKeys.filter((k) => !(rental && RENTAL_COMPUTED.has(k))).map((k) => (
             <label key={k} className={`text-ink-soft text-sm ${WIDE.has(k) ? "sm:col-span-2" : ""}`}>
               {dealLabel(k)}
-              {k === "observatii" ? (
+              {MULTILINE.has(k) ? (
                 <textarea className={INPUT} rows={3} value={deal[k] ?? ""} onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))} />
               ) : (
                 <input
                   className={INPUT}
-                  list={k === "sursaPlata" ? "sursa-plata" : undefined}
+                  list={k in SUGGESTIONS ? `sugestii-${k}` : undefined}
                   value={deal[k] ?? ""}
                   onChange={(e) => setDeal((d) => ({ ...d, [k]: e.target.value }))}
                 />
@@ -277,11 +296,20 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
               </div>
             </>
           )}
-          <datalist id="sursa-plata">
-            {SURSA_PLATA.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
+          {Object.entries(SUGGESTIONS).map(([k, list]) => (
+            <datalist key={k} id={`sugestii-${k}`}>
+              {list.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          ))}
+        </fieldset>
+      )}
+
+      {representation && (
+        <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+          <legend className="text-ink-soft mb-3 text-sm">Proprietarul (își completează singur datele când semnează)</legend>
+          {ownerFields}
         </fieldset>
       )}
 

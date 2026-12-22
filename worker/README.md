@@ -183,3 +183,13 @@ Migrarea `0004_documente_primite.sql` creează două tabele noi, `collections` �
 3. **Probă**: în admin, la „Documente primite", creează o cerere și trimite prin link: o poză făcută pe loc cu un iPhone, una cu un Android, un PDF și un fișier de peste 10 MB. Descarcă-le și deschide-le din admin, apoi șterge cererea cu „Șterge definitiv". Dacă poza de pe iPhone e refuzată (HEIC) sau fișierul mare dă eroare, nu folosi încă funcția cu clienți: codul de încărcare din `collections.ts` trebuie ajustat.
 
 Până la migrare și deploy, tabul „Documente primite" arată o eroare, iar restul merge ca înainte.
+
+## 12. Lansarea contractului de reprezentare (după merge)
+
+Migrarea `0005_contract_reprezentare.sql` adaugă tipul `contract_reprezentare` în lista permisă pe `documents`. Urmează pașii 1-6 din secțiunea 9, cu trei diferențe:
+
+- la repetiția locală trebuie să apară doar `0005_contract_reprezentare.sql`;
+- după migrare, definiția tabelului `documents` arată `contract_reprezentare`;
+- **dacă migrarea dă eroare, nu rula `npm run deploy`**.
+
+Până la migrare și deploy, crearea unui contract de reprezentare din admin dă eroare, iar restul merge ca înainte. De aceea, migrarea și deploy-ul Worker-ului se fac imediat după merge.

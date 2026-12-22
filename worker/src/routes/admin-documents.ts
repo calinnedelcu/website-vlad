@@ -141,8 +141,8 @@ export async function listDocuments(env: Env, kind: string | null): Promise<Resp
 
   const documents: DocSummary[] = docs.results.map((r) => {
     const list = byDoc.get(r.id as string) ?? [];
-    // The list's name slot: the owner on an owner contract, the client on everything else.
-    const named = list.find((s) => s.role === (r.kind === "contract_proprietar" ? "proprietar" : "client"));
+    // The list's name slot: the client, or the owner on the kinds that have no client.
+    const named = list.find((s) => s.role === (getTemplate(r.kind as DocKind).roles.includes("client") ? "client" : "proprietar"));
     const typed = (JSON.parse((named?.fields as string) ?? "{}") as Record<string, string>).nume;
     return {
       id: r.id,

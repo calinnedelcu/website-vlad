@@ -10,7 +10,7 @@ The owner contract is an uploaded PDF, so Vlad types the property data in Word e
 
 - A new document type, `contract_reprezentare`, with its own admin tab, signing page and WhatsApp card. The owner gets the link; the agency signs from the admin, as on the uploaded contract. `contract_proprietar` stays, for contracts with other text.
 - The text is the agency's draft (`draft contract reprezentare.docx`), word for word, typos included. Its blanks are fields.
-- Picking a property fills in the contract type, price, property type and a description from its specs. Vlad can change each and types the rest: exact address, land registry and cadastral numbers, defects, fixed commission. Changing the property replaces these four.
+- Picking a property fills in the contract type, price, property type and a description from its specs. Vlad can change each and types the rest: exact address, land registry and cadastral numbers, defects, fixed commission. Changing the property clears everything about the old one, including the address and the registry numbers.
 - Every field is required except the contract number. Fields that often do not apply start as "nu este cazul", so a signed contract has no empty blank.
 - The owner fills in their own data and answers the two GDPR questions. Neither has a preselected answer, and "Nu" does not block signing.
 - The live database needs migration `0005`.
@@ -22,6 +22,9 @@ The owner contract is an uploaded PDF, so Vlad types the property data in Word e
 3. The property type is written out instead of ticked, and each GDPR answer is printed under its question.
 4. The agent's e-mail and the GDPR contact (`trimbitasu@gmail.com`, 0730.928.310) come from the site. The draft leaves them blank. The bank account is a field that starts as "cel indicat pe factură".
 5. The letterhead and the "(Client) (Agenție)" line on each page are left out; the PDF has its own header, and the signatures are at the end.
+6. The page and the PDF are titled "Contract de reprezentare exclusivă". The heading inside the text stays "CONTRACT DE INTERMEDIERE IMOBILIARA".
+7. The agent's name is the one typed when signing for the agency ("Vlad Nedelcu" by default; the draft has "Nedelcu Vlad").
+8. The owner's capacity and the contract type each appear twice in the draft. Vlad types them once.
 
 ## Problems in the draft, left as they are
 
