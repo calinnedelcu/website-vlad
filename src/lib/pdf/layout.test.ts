@@ -85,7 +85,7 @@ describe("layoutDocument", () => {
     expect(winter).toContain("15.01.2026, 10:30");
   });
 
-  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere"] as DocKind[])(
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare"] as DocKind[])(
     "no line exceeds the page width (%s)",
     (kind) => {
       const d = data(kind);
@@ -113,7 +113,7 @@ describe("layoutDocument", () => {
     expect(lines.some((l) => l.includes("\n"))).toBe(false);
   });
 
-  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere"] as DocKind[])(
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare"] as DocKind[])(
     "reserves a signature image with name and date for every signer (%s)",
     (kind) => {
       const d = data(kind, "Ion Popescu");

@@ -144,3 +144,46 @@ describe("contract_proprietar", () => {
     expect(canonicalText(d)).toContain("AGENȚIE: SC TRIMBITASU COMEDY ESTATE SRL (Trîmbițașu Estate), reprezentată de Vlad Nedelcu.");
   });
 });
+
+describe("contract_reprezentare", () => {
+  const NOTE = "nu este cazul";
+  function contract(): DocData {
+    const template = getTemplate("contract_reprezentare");
+    return {
+      template,
+      deal: { ...Object.fromEntries(template.dealKeys.map((k) => [k, NOTE])), adresa: "Str. Florilor 1", pretOferta: "120.000 Euro", descriere: "3 camere\n72 mp" },
+      signers: {
+        proprietar: { nume: "Maria Ionescu", acordDate: "Da, sunt de acord", acordPromovare: "Nu, nu sunt de acord" } as SignerFields,
+        agentie: { nume: "Vlad Nedelcu" } as SignerFields,
+      },
+    };
+  }
+
+  it("prints the property data Vlad typed and the owner's name in both declarations", () => {
+    const text = canonicalText(contract());
+    expect(text).toContain("adresa poștală Str. Florilor 1");
+    expect(text).toContain("la prețul de** 120.000 Euro");
+    expect(text).toContain("3 camere\n72 mp");
+    expect(text).toContain("4.1. Subsemnatul/Subsemnata/Subsemnații\nMaria Ionescu\ndeclar/ăm");
+    expect(text).toContain("4.2. De asemenea, Subsemnatul/Subsemnata/Subsemnații\nMaria Ionescu\nînțelegem");
+    expect(text).toContain("Prin Vlad Nedelcu");
+  });
+
+  it("prints each GDPR answer right after its question", () => {
+    const text = canonicalText(contract());
+    expect(text).toMatch(/pentru evaluare\.\nDa, sunt de acord\n/);
+    expect(text).toMatch(/interesate de imobil\nNu, nu sunt de acord\n/);
+  });
+
+  it("no blank of the paper draft is left", () => {
+    expect(canonicalText(contract())).not.toMatch(/_{3,}|\.{6,}|☐|\{/);
+  });
+
+  it("an unsigned owner's answers are not shown as given", () => {
+    const d = contract();
+    delete d.signers.proprietar;
+    const text = canonicalText(d, "agentie");
+    expect(text).not.toContain("sunt de acord\nVă");
+    expect(text).toContain("Se completează de PROPRIETAR");
+  });
+});

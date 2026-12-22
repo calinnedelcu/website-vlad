@@ -14,7 +14,7 @@ import { ensureDocumentHash } from "./sign";
 
 const MAX_BODY = 32 * 1024;
 const LINK_MS = 7 * 86400_000;
-const KINDS = ["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_proprietar", "contract_inchiriere"] as const;
+const KINDS = ["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_proprietar", "contract_inchiriere", "contract_reprezentare"] as const;
 /** The agency signs from the admin: its signer row never has a usable link. */
 const AGENCY_FIELDS = { nume: "Vlad Nedelcu" };
 const AGENCY_EXPIRES_AT = "9999-12-31T00:00:00.000Z";

@@ -224,3 +224,36 @@ describe("contract_inchiriere schema", () => {
     expect(s.safeParse({ ...full, durataLuni: " 24 ", ziuaPlatii: "31" }).success).toBe(true);
   });
 });
+
+describe("contract_reprezentare schemas", () => {
+  const deal = { ...Object.fromEntries(getTemplate("contract_reprezentare").dealKeys.map((k) => [k, "x"])), comisionFix: "1.500" };
+  it("requires every field but the contract number, so no blank is signed", () => {
+    const s = dealFieldsSchema("contract_reprezentare");
+    expect(s.safeParse(deal).success).toBe(true);
+    expect(s.safeParse({ ...deal, nrContract: "" }).success).toBe(true);
+    for (const k of getTemplate("contract_reprezentare").dealKeys.filter((k) => k !== "nrContract")) {
+      expect(s.safeParse({ ...deal, [k]: " " }).success, k).toBe(false);
+    }
+  });
+  it("takes a long description, defects and changes, and a fixed commission in whole euros", () => {
+    const s = dealFieldsSchema("contract_reprezentare");
+    expect(s.safeParse({ ...deal, descriere: "x".repeat(2000), vicii: "x".repeat(1000), modificari: "x".repeat(3000) }).success).toBe(true);
+    expect(s.safeParse({ ...deal, descriere: "x".repeat(2001) }).success).toBe(false);
+    expect(s.safeParse({ ...deal, adresa: "x".repeat(301) }).success).toBe(false);
+    expect(s.safeParse({ ...deal, comisionFix: "4%" }).success).toBe(false);
+  });
+  it("the owner must answer both GDPR questions, with yes or no", () => {
+    const s = signerFieldsSchema("contract_reprezentare", "proprietar");
+    const owner = { nume: "Maria Ionescu", cnp: "2850101410017", actIdentitate: "RX 123456", cetatenie: "română", domiciliu: "București", telefon: "0712345678", email: "m@x.ro" };
+    const cnpOk = signerFieldsSchema("contract_reprezentare", "proprietar").partial();
+    expect(cnpOk.safeParse({ acordDate: "Da, sunt de acord", acordPromovare: "Nu, nu sunt de acord" }).success).toBe(true);
+    expect(cnpOk.safeParse({ acordDate: "poate" }).success).toBe(false);
+    const missing = s.safeParse(owner);
+    expect(missing.success).toBe(false);
+    const paths = missing.error!.issues.map((i) => i.path[0]);
+    expect(paths).toEqual(expect.arrayContaining(["acordDate", "acordPromovare"]));
+  });
+  it("the agency signs with a name only", () => {
+    expect(signerFieldsSchema("contract_reprezentare", "agentie").safeParse({ nume: "Vlad Nedelcu" }).success).toBe(true);
+  });
+});
