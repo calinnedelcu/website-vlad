@@ -89,6 +89,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
     setKind(k);
     setFile(null); // the file input unmounts with the contract fieldset: never submit a file it no longer shows
     setPicked((v) => ({ ...v, prop: keep }));
+    if (prop && !keep) setOwner({ nume: "", telefon: "" }); // the property is dropped, and its owner with it
     setDeal(dealForKind(kind, k, deal, keep));
   };
   const pick = (v: PickedProperty) => {
