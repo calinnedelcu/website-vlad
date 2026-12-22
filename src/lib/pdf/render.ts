@@ -33,9 +33,9 @@ function drawChrome(page: PDFPage, regular: PDFFont, bold: PDFFont, n: number, t
   const num = `Pagina ${n} din ${total}`;
   page.drawText(num, { x: PAGE_WIDTH - MARGIN_X - regular.widthOfTextAtSize(num, 8), y: PAGE_HEIGHT - 36 - 22, size: 8, font: regular, color: ink });
   page.drawLine({ start: { x: MARGIN_X, y: PAGE_HEIGHT - 72 }, end: { x: PAGE_WIDTH - MARGIN_X, y: PAGE_HEIGHT - 72 }, thickness: 0.5, color: ink });
-  page.drawLine({ start: { x: MARGIN_X, y: PAGE_HEIGHT - BODY_BOTTOM + 8 }, end: { x: PAGE_WIDTH - MARGIN_X, y: PAGE_HEIGHT - BODY_BOTTOM + 8 }, thickness: 0.5, color: ink });
+  page.drawLine({ start: { x: MARGIN_X, y: PAGE_HEIGHT - BODY_BOTTOM }, end: { x: PAGE_WIDTH - MARGIN_X, y: PAGE_HEIGHT - BODY_BOTTOM }, thickness: 0.5, color: ink });
   const w = regular.widthOfTextAtSize(FOOTER, 8);
-  page.drawText(FOOTER, { x: (PAGE_WIDTH - w) / 2, y: PAGE_HEIGHT - BODY_BOTTOM - 6, size: 8, font: regular, color: ink });
+  page.drawText(FOOTER, { x: (PAGE_WIDTH - w) / 2, y: PAGE_HEIGHT - BODY_BOTTOM - 11, size: 8, font: regular, color: ink });
 }
 
 /** The in-progress mark, centred along the visual top of the page's visible box (CropBox, else MediaBox), whatever /Rotate says. */
