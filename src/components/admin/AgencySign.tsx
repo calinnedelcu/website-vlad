@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError, signAsAgency } from "../../lib/api";
 import { canonicalText, getTemplate, sha256Hex, type SignerFields } from "../../lib/documente";
 import type { DocDetail } from "../../lib/documente/api-types";
@@ -23,7 +23,8 @@ export function AgencySign({ doc, onSigned }: { doc: DocDetail; onSigned: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inflight = useRef(false);
-  const loadFile = useCallback(async () => (await loadOriginal(doc))!, [doc]); // signing opens only after the upload
+  // The file never changes, so one loader serves the panel even when the page reloads `doc`. Signing opens only after the upload.
+  const [loadFile] = useState(() => async () => (await loadOriginal(doc))!);
 
   const parsed = signerFieldsSchema(doc.kind, "agentie").safeParse({ nume });
   const sigProblem = signatureProblem(sig.points, sig.png);
