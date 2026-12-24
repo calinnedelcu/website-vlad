@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../lib/api";
 import type { DocSummary, RequestRow } from "../../lib/documente/api-types";
 import { getTemplate } from "../../lib/documente";
+import type { CollectionSummary } from "../../lib/colectare";
 import {
+  board,
   dealForKind,
   dealForProperty,
   dealLabel,
   docBadges,
   filterDocs,
   filterRequests,
+  inFilter,
   ignoreMissing,
   kindForRequest,
   matches,
@@ -216,5 +219,49 @@ describe("ignoreMissing", () => {
     const other = new ApiError(500, "internal", "x");
     expect(() => ignoreMissing(other)).toThrow(other);
     expect(() => ignoreMissing(new Error("net"))).toThrow("net");
+  });
+});
+
+describe("board", () => {
+  const S = (...a: ["client" | "proprietar" | "agentie", boolean][]) => a.map(([role, signed]) => ({ role, state: signed ? ("signed" as const) : ("unused" as const) }));
+  const ids = (l: { id: string }[]) => l.map((x) => x.id);
+  const rq = (id: string, status: RequestRow["status"]) => ({ id, status }) as RequestRow;
+  const papers = (id: string, received: number) => ({ id, items: ["a", "b"], received }) as CollectionSummary;
+
+  it("asks Vlad to sign only when the agency is the last one missing", () => {
+    const b = board(
+      [],
+      [
+        doc({ id: "mine", kind: "contract_reprezentare", status: "partial", signers: S(["proprietar", true], ["agentie", false]) }),
+        doc({ id: "both", kind: "contract_reprezentare", signers: S(["proprietar", false], ["agentie", false]) }),
+        doc({ id: "owner", kind: "contract_proprietar", status: "partial", signers: S(["proprietar", false], ["agentie", true]) }),
+      ],
+      [],
+    );
+    expect(ids(b.toSign)).toEqual(["mine"]);
+    expect(ids(b.waitingDocs)).toEqual(["both", "owner"]);
+  });
+  it("leaves signed and cancelled documents out", () => {
+    const b = board([], [doc({ status: "semnat", signers: S(["client", true]) }), doc({ status: "anulat", signers: S(["proprietar", true], ["agentie", false]) })], []);
+    expect(b.toSign).toEqual([]);
+    expect(b.waitingDocs).toEqual([]);
+  });
+  it("keeps only new requests and incomplete papers", () => {
+    const b = board([rq("n", "nou"), rq("p", "preluat"), rq("r", "respins")], [], [papers("none", 0), papers("half", 1), papers("all", 2)]);
+    expect(ids(b.newRequests)).toEqual(["n"]);
+    expect(ids(b.waitingPapers)).toEqual(["none", "half"]);
+  });
+});
+
+describe("inFilter", () => {
+  it("puts every document kind under exactly one filter besides Toate", () => {
+    const kinds = ["rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "fisa_vizionare", "contract_proprietar"] as const;
+    const filters = ["rezervari", "inchirieri", "reprezentare", "proprietari", "vizionari", "cereri", "acte"] as const;
+    for (const k of kinds) {
+      expect(inFilter("toate", k)).toBe(true);
+      expect(filters.filter((f) => inFilter(f, k))).toHaveLength(1);
+    }
+    expect(inFilter("rezervari", "rezervare_inchiriere")).toBe(true);
+    expect(inFilter("inchirieri", "contract_inchiriere")).toBe(true);
   });
 });

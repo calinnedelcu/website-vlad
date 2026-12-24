@@ -14,7 +14,7 @@ import { LinkCard } from "./LinkCard";
 import { dealForKind, dealForProperty, dealLabel, KIND_LABEL, kindForRequest, prefillDeal, propertiesForKind } from "./state";
 import { PdfPicker } from "./PdfPicker";
 import { PropertyPicker, pickedTitle, type PickedProperty } from "./PropertyPicker";
-import { BUTTON, BUTTON_LINE, INPUT } from "./ui";
+import { BUTTON, BUTTON_LINE, INPUT, LEGEND } from "./ui";
 import { useLoad } from "./useLoad";
 
 const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "fisa_vizionare", "contract_proprietar"];
@@ -226,7 +226,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
   ));
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-8">
+    <form onSubmit={submit} noValidate className="max-w-3xl space-y-12">
       <h1 className="display-md text-ink">Document nou</h1>
       {request && (
         <p className="text-ink-soft text-sm">
@@ -235,10 +235,10 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
       )}
 
       <fieldset className="space-y-2">
-        <legend className="text-ink-soft text-sm">Tipul documentului</legend>
-        <div className="flex flex-wrap gap-3">
+        <legend className={LEGEND}>Tipul documentului</legend>
+        <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3">
           {KINDS.map((k) => (
-            <label key={k} className={`cursor-pointer border px-4 py-3 text-sm ${k === kind ? "border-ink bg-ink text-paper" : "border-line text-ink"}`}>
+            <label key={k} className={`flex cursor-pointer items-center border px-4 py-3 text-sm focus-within:outline-2 focus-within:outline-offset-2 ${k === kind ? "border-ink bg-ink text-paper" : "border-line text-ink"}`}>
               <input type="radio" name="kind" className="sr-only" checked={k === kind} onChange={() => changeKind(k)} />
               {KIND_LABEL[k]}
             </label>
@@ -250,7 +250,8 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
 
       {kind === "contract_proprietar" ? (
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-          <legend className="text-ink-soft mb-3 text-sm">Contractul (PDF, cel mult 5 MB; nu se mai poate schimba după creare)</legend>
+          <legend className={LEGEND}>Contractul</legend>
+          <p className="text-muted text-sm sm:col-span-2">PDF, cel mult 5 MB. Nu se mai poate schimba după creare.</p>
           <div className="sm:col-span-2">
             <PdfPicker label="Fișierul contractului" fileName={file?.name} onPick={(f) => setFile(f ?? null)} />
           </div>
@@ -258,9 +259,10 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
         </fieldset>
       ) : (
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-          <legend className="text-ink-soft mb-3 text-sm">
-            {kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"} ({rental || representation ? "toate sunt obligatorii, în afară de nr. contract; " : "doar adresa e obligatorie; ce lași gol rămâne gol în document, iar "}datele nu se mai pot modifica după creare)
-          </legend>
+          <legend className={LEGEND}>{kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"}</legend>
+          <p className="text-muted text-sm sm:col-span-2">
+            {rental || representation ? "Toate sunt obligatorii, în afară de nr. contract." : "Doar adresa e obligatorie; ce lași gol rămâne gol în document."} Datele nu se mai pot modifica după creare.
+          </p>
           {representation && (
             <p className="text-muted text-sm sm:col-span-2">
               Persoana trecută la „Împreună cu / pentru” nu semnează pe site. Dacă proprietarul locuiește chiar în imobil, contractul cere o altă adresă de corespondență.
@@ -317,7 +319,8 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
 
       {representation && (
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-          <legend className="text-ink-soft mb-3 text-sm">Proprietarul (își completează singur datele când semnează)</legend>
+          <legend className={LEGEND}>Proprietarul</legend>
+          <p className="text-muted text-sm sm:col-span-2">Își completează singur datele când semnează.</p>
           {ownerFields}
         </fieldset>
       )}
@@ -327,7 +330,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
           {error}
         </p>
       )}
-      <button type="submit" className={BUTTON} disabled={busy}>
+      <button type="submit" className={`${BUTTON} w-full sm:w-auto`} disabled={busy}>
         {busy ? "Se creează…" : "Creează documentul"}
       </button>
     </form>

@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
 import { adminLogout, ApiError, apiAvailable, getAdminToken } from "../../lib/api";
+import { AdminHeader } from "./AdminHeader";
 import { Login } from "./Login";
-import { BUTTON_LINE } from "./ui";
 
 interface Admin {
   /** Message for an error; a 401 sends the user back to the login form. */
@@ -35,10 +34,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return "A apărut o eroare. Încearcă din nou.";
   }, []);
 
-  if (gate === "checking") return <p role="status">Se încarcă…</p>;
+  if (gate === "checking") return <p role="status" className="pt-24">Se încarcă…</p>;
   if (gate === "unavailable") {
     return (
-      <div role="status">
+      <div role="status" className="pt-24">
         <h1 className="display-md text-ink">Indisponibil</h1>
         <p className="text-ink-soft mt-4">Administrarea nu este disponibilă: site-ul nu e conectat la serviciul de documente.</p>
       </div>
@@ -52,19 +51,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
   return (
     <Ctx.Provider value={{ fail }}>
-      <header className="border-line mb-8 flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-        <nav className="flex gap-6 text-sm">
-          <Link href="/admin/" className="text-ink underline-offset-4 hover:underline">
-            Panou
-          </Link>
-          <Link href="/admin/nou/" className="text-ink underline-offset-4 hover:underline">
-            Document nou
-          </Link>
-        </nav>
-        <button type="button" className={BUTTON_LINE} onClick={signOut}>
-          Deconectare
-        </button>
-      </header>
+      <AdminHeader onSignOut={signOut} />
       {children}
     </Ctx.Provider>
   );

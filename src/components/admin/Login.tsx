@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { adminLogin, ApiError } from "../../lib/api";
+import { site } from "../../lib/site";
 import { BUTTON, INPUT } from "./ui";
 
 export function Login({ onDone }: { onDone: () => void }) {
@@ -23,8 +25,13 @@ export function Login({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <form onSubmit={submit} className="max-w-sm space-y-5">
-      <h1 className="display-md text-ink">Administrare</h1>
+    <form onSubmit={submit} className="mx-auto max-w-sm space-y-6 pt-[18vh]">
+      <div>
+        <Link href="/" className="text-muted text-sm underline-offset-4 hover:underline">
+          {site.name}
+        </Link>
+        <h1 className="display-md text-ink mt-1">Administrare</h1>
+      </div>
       <label className="text-ink-soft block text-sm">
         Parola
         <input
@@ -41,7 +48,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           {error}
         </p>
       )}
-      <button type="submit" className={BUTTON} disabled={busy || !password}>
+      <button type="submit" className={`${BUTTON} w-full`} disabled={busy || !password}>
         {busy ? "Se verifică…" : "Intră"}
       </button>
     </form>

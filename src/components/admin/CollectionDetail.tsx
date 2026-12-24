@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { deleteCollectedFile, deleteCollection, getCollectedFile, getCollection, regenerateCollection, type CollectionLink } from "../../lib/api";
@@ -10,8 +9,9 @@ import { formatSize } from "../../lib/size";
 import { useAdmin } from "./AdminShell";
 import { CollectionLinkCard } from "./CollectionLinkCard";
 import { Confirm } from "./Confirm";
+import { Menu } from "./Menu";
 import { ignoreMissing } from "./state";
-import { BUTTON_DANGER, BUTTON_LINE, fmtDateTime } from "./ui";
+import { BUTTON_LINE, fmtDateTime, MENU_ITEM } from "./ui";
 import { useLoad } from "./useLoad";
 
 type Dialog = { t: "delete" } | { t: "regen" } | { t: "file"; file: CollectedFile };
@@ -52,8 +52,18 @@ export function CollectionDetail({ id }: { id: string }) {
   return (
     <div className="space-y-8">
       <div>
-        <p className="eyebrow text-muted">Documente primite</p>
-        <h1 className="display-md text-ink mt-2">{c.propertyTitle}</h1>
+        <div className="flex items-start justify-between gap-4">
+          <p className="text-muted py-2 text-sm">Acte primite · {c.items.filter((_, i) => c.files.some((f) => f.item === i)).length} din {c.items.length}</p>
+          <Menu label="Mai multe ⋯">
+            <button type="button" className={MENU_ITEM} onClick={() => setDialog({ t: "regen" })}>
+              Generează link nou
+            </button>
+            <button type="button" className={MENU_ITEM} onClick={() => setDialog({ t: "delete" })}>
+              Șterge definitiv
+            </button>
+          </Menu>
+        </div>
+        <h1 className="display-md text-ink">{c.propertyTitle}</h1>
         <p className="text-ink-soft mt-2 text-sm">
           {[c.personName, c.phone, `Creată ${fmtDateTime(c.createdAt)}`, `linkul e valabil până la ${fmtDateTime(c.expiresAt)}`].filter(Boolean).join(" · ")}
         </p>
@@ -68,7 +78,7 @@ export function CollectionDetail({ id }: { id: string }) {
             <li key={item} className="grid gap-2 py-4 md:grid-cols-[1.5fr_2fr] md:gap-6">
               <span className="text-ink flex flex-wrap items-center gap-3 self-start">
                 {item}
-                <span className={`border px-2 py-0.5 text-xs ${files.length ? "border-ink bg-ink text-paper" : "border-bronze text-bronze"}`}>{files.length ? "Primit" : "Lipsește"}</span>
+                <span className={`text-sm ${files.length ? "text-muted" : "text-bronze"}`}>{files.length ? "Primit" : "Lipsește"}</span>
               </span>
               <ul className="space-y-2">
                 {files.map((f) => (
@@ -89,20 +99,9 @@ export function CollectionDetail({ id }: { id: string }) {
           );
         })}
       </ul>
-      <div className="flex flex-wrap gap-3">
-        <button type="button" className={BUTTON_LINE} onClick={reload}>
-          Actualizează lista
-        </button>
-        <button type="button" className={BUTTON_LINE} onClick={() => setDialog({ t: "regen" })}>
-          Link nou
-        </button>
-        <button type="button" className={BUTTON_DANGER} onClick={() => setDialog({ t: "delete" })}>
-          Șterge definitiv
-        </button>
-      </div>
-      <Link className="text-ink inline-block text-sm underline underline-offset-4" href="/admin/">
-        ← Înapoi la panou
-      </Link>
+      <button type="button" className={BUTTON_LINE} onClick={reload}>
+        Actualizează lista
+      </button>
 
       {dialog?.t === "regen" && (
         <Confirm title="Generezi un link nou?" confirmLabel="Generează" onCancel={() => setDialog(null)} onConfirm={run(async () => { setLink(await regenerateCollection(c.id)); reload(); })}>

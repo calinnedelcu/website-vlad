@@ -6,10 +6,11 @@ import { useAdmin } from "./AdminShell";
 import { buildExportFiles, exportZipName, type ExportItem, type SkippedDoc } from "./export";
 import { saveBytes } from "../../lib/pdf/input";
 import { loadOriginal, loadSignatures, makePdf, pdfErrorMessage } from "./files";
-import { BUTTON_LINE } from "./ui";
+
+const NOTE = "text-bronze md:border-line md:bg-paper pb-3 text-sm md:absolute md:top-full md:right-0 md:z-20 md:mt-2 md:w-72 md:border md:p-3";
 
 /** Fetches everything, renders the PDFs and downloads one ZIP (`data.json`, `pdf/` with the uploaded contracts, `semnaturi/`). Built in the browser. */
-export function ExportButton() {
+export function ExportButton({ className }: { className: string }) {
   const { fail } = useAdmin();
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,17 +56,17 @@ export function ExportButton() {
   };
 
   return (
-    <div>
-      <button type="button" className={BUTTON_LINE} onClick={run} disabled={progress !== null}>
+    <div className="relative">
+      <button type="button" className={className} onClick={run} disabled={progress !== null}>
         {progress ?? "Export"}
       </button>
       {notice && (
-        <p className="text-bronze mt-2 text-sm" role="status">
+        <p className={NOTE} role="status">
           {notice}
         </p>
       )}
       {error && (
-        <p className="text-bronze mt-2 text-sm" role="alert">
+        <p className={NOTE} role="alert">
           {error}
         </p>
       )}
