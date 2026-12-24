@@ -1,6 +1,7 @@
 import { ApiError } from "../../lib/api";
 import type { Deal, Property, PropertyKind } from "../../lib/properties";
 import { getTemplate, type DocKind, type SignerRole } from "../../lib/documente";
+import type { CollectionSummary } from "../../lib/colectare";
 import type { DocStatus, DocSummary, RequestKind, RequestRow } from "../../lib/documente/api-types";
 
 export const KIND_LABEL: Record<DocKind, string> = {
@@ -105,6 +106,32 @@ export function docBadges(d: Pick<DocSummary, "status" | "signers">): Badge[] {
   if (status === "anulat") return [{ label: "Anulat", tone: "off" }];
   return d.signers.filter((s) => s.state === "unused").map((s) => ({ label: WAITING[s.role], tone: "wait" as const }));
 }
+
+/** What waits for Vlad and what waits for others, from the lists alone. */
+export function board(requests: RequestRow[], docs: DocSummary[], papers: CollectionSummary[]) {
+  const open = docs.filter((d) => d.status === "trimis" || d.status === "partial");
+  const mine = (d: DocSummary) => {
+    const missing = d.signers.filter((s) => s.state === "unused");
+    return missing.length > 0 && missing.every((s) => s.role === "agentie");
+  };
+  return {
+    toSign: open.filter(mine),
+    newRequests: requests.filter((r) => r.status === "nou"),
+    waitingDocs: open.filter((d) => !mine(d)),
+    waitingPapers: papers.filter((c) => c.received < c.items.length),
+  };
+}
+
+const KIND_FILTER = {
+  rezervare_vanzare: "rezervari",
+  rezervare_inchiriere: "rezervari",
+  contract_inchiriere: "inchirieri",
+  contract_reprezentare: "reprezentare",
+  contract_proprietar: "proprietari",
+  fisa_vizionare: "vizionari",
+} as const satisfies Record<DocKind, string>;
+export type Filter = "toate" | "cereri" | "acte" | (typeof KIND_FILTER)[DocKind];
+export const inFilter = (f: Filter, kind: DocKind): boolean => f === "toate" || KIND_FILTER[kind] === f;
 
 export type PickerProperty = Pick<Property, "slug" | "title" | "kind" | "deal" | "price" | "status" | "specs">;
 

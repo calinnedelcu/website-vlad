@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { formatPrice, type Property } from "../../lib/properties";
+import { PropertyPhoto } from "./PropertyPhoto";
 import { matches } from "./state";
-import { INPUT } from "./ui";
+import { INPUT, LEGEND } from "./ui";
 
 /** A portfolio property, or `custom` with a title Vlad types. */
 export interface PickedProperty {
@@ -21,15 +22,16 @@ export function PropertyPicker({ list, value, onChange }: { list: Property[]; va
 
   return (
     <fieldset className="space-y-3">
-      <legend className="text-ink-soft text-sm">Proprietatea</legend>
+      <legend className={LEGEND}>Proprietatea</legend>
       {(prop || custom) && (
-        <p className="text-ink flex flex-wrap items-center gap-3">
+        <div className="text-ink mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <PropertyPhoto slug={prop?.slug} className="size-19" />
           <strong>{pickedTitle(value) || "Altă proprietate"}</strong>
           {prop && <span className="text-muted text-sm">{formatPrice(prop.price)}</span>}
           <button type="button" className="text-sm underline underline-offset-4" onClick={() => onChange({ ...value, prop: null, custom: false })}>
             Schimbă
           </button>
-        </p>
+        </div>
       )}
       {custom && (
         <label className="text-ink-soft block text-sm">
@@ -39,7 +41,7 @@ export function PropertyPicker({ list, value, onChange }: { list: Property[]; va
       )}
       {!prop && !custom && (
         <>
-          <label className="text-ink-soft block text-sm">
+          <label className="text-ink-soft mt-4 block text-sm">
             Caută în portofoliu
             <input className={INPUT} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
@@ -48,13 +50,14 @@ export function PropertyPicker({ list, value, onChange }: { list: Property[]; va
               <li key={p.slug}>
                 <button
                   type="button"
-                  className="hover:bg-paper-deep/40 flex w-full justify-between gap-4 px-3 py-3 text-left text-sm"
+                  className="hover:bg-paper-deep/40 flex w-full items-center gap-4 px-3 py-2 text-left text-sm"
                   onClick={() => {
                     setSearch("");
                     onChange({ ...value, prop: p, custom: false });
                   }}
                 >
-                  <span className="text-ink">{p.title}</span>
+                  <PropertyPhoto slug={p.slug} className="h-11 w-14" />
+                  <span className="text-ink flex-1">{p.title}</span>
                   <span className="text-muted shrink-0">{formatPrice(p.price)}</span>
                 </button>
               </li>

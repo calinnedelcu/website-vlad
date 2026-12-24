@@ -5,9 +5,12 @@ import { useState } from "react";
 import { deleteDocument, deleteRequest, patchRequest } from "../../lib/api";
 import type { RequestRow } from "../../lib/documente/api-types";
 import { Confirm } from "./Confirm";
-import { ignoreMissing, REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL } from "./state";
-import { BUTTON_DANGER, BUTTON_LINE, fmtDateTime } from "./ui";
+import { Menu } from "./Menu";
+import { PropertyPhoto } from "./PropertyPhoto";
+import { ignoreMissing, REQUEST_STATUS_LABEL } from "./state";
+import { ACTION, fmtWhen, MENU_ITEM } from "./ui";
 
+/** The rows of a list of requests, to be placed in a `<ul>`. */
 export function RequestList({ rows, onChange, fail }: { rows: RequestRow[]; onChange: () => void; fail: (e: unknown) => string }) {
   const [deleting, setDeleting] = useState<RequestRow | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,56 +25,66 @@ export function RequestList({ rows, onChange, fail }: { rows: RequestRow[]; onCh
     }
   };
 
-  if (!rows.length) return <p className="text-muted py-8 text-sm">Nu există cereri.</p>;
   return (
     <>
       {error && (
-        <p className="text-bronze py-3 text-sm" role="alert">
+        <li className="text-bronze py-3 text-sm" role="alert">
           {error}
-        </p>
+        </li>
       )}
-      <ul className="divide-line divide-y">
-        {rows.map((r) => (
-          <li key={r.id} className="py-4">
-            <div className="grid gap-1 md:grid-cols-[1.2fr_1.6fr_1.4fr_auto] md:gap-6">
-              <span className="text-muted text-sm">{fmtDateTime(r.createdAt)}</span>
-              <span className="text-ink">{r.propertyTitle}</span>
-              <span className="text-ink-soft text-sm">
-                {r.name}
-                <br />
-                <a className="underline-offset-4 hover:underline" href={`tel:${r.phone.replace(/\s/g, "")}`}>
+      {rows.map((r) => {
+        const tel = `tel:${r.phone.replace(/\s/g, "")}`;
+        return (
+          <li key={r.id} className="flex gap-4 py-4">
+            <PropertyPhoto slug={r.propertySlug} className="size-19" />
+            <div className="min-w-0 flex-1">
+              <p className="text-ink leading-snug">
+                {r.name} {r.kind === "vizionare" ? "vrea o vizionare" : "vrea să rezerve"}
+              </p>
+              <p className="text-muted text-sm">
+                {r.propertyTitle} · {fmtWhen(r.createdAt)}
+                {r.status !== "nou" && ` · ${REQUEST_STATUS_LABEL[r.status]}`}
+              </p>
+              <p className="text-muted text-sm break-words">
+                <a className="underline-offset-4 hover:underline" href={tel}>
                   {r.phone}
                 </a>{" "}
-                · {r.email}
-              </span>
-              <span className="text-sm">
-                {REQUEST_KIND_LABEL[r.kind]} · <span className={r.status === "nou" ? "text-bronze" : "text-muted"}>{REQUEST_STATUS_LABEL[r.status]}</span>
-              </span>
-            </div>
-            {r.message && <p className="text-ink-soft mt-2 text-sm whitespace-pre-line">„{r.message}”</p>}
-            <div className="mt-3 flex flex-wrap gap-3">
-              {r.documentId ? (
-                <Link className={BUTTON_LINE} href={`/admin/document/?id=${encodeURIComponent(r.documentId)}`}>
-                  Vezi documentul
-                </Link>
-              ) : (
-                <Link className={BUTTON_LINE} href={`/admin/nou/?cerere=${encodeURIComponent(r.id)}`}>
-                  Creează document
-                </Link>
-              )}
-              {r.status === "nou" && (
-                <button type="button" className={BUTTON_LINE} onClick={() => reject(r)}>
-                  Respinge
-                </button>
-              )}
-              <button type="button" className={BUTTON_DANGER} onClick={() => setDeleting(r)}>
-                Șterge
-              </button>
+                ·{" "}
+                <a className="underline-offset-4 hover:underline" href={`mailto:${r.email}`}>
+                  {r.email}
+                </a>
+              </p>
+              {r.message && <p className="text-ink-soft mt-1 text-sm whitespace-pre-line">„{r.message}”</p>}
+              <div className="flex items-center gap-5">
+                <a className={`${ACTION} md:hidden`} href={tel}>
+                  Sună
+                </a>
+                {r.documentId ? (
+                  <Link className={ACTION} href={`/admin/document/?id=${encodeURIComponent(r.documentId)}`}>
+                    Vezi documentul
+                  </Link>
+                ) : (
+                  <Link className={ACTION} href={`/admin/nou/?cerere=${encodeURIComponent(r.id)}`}>
+                    {r.kind === "vizionare" ? "Creează fișa" : "Creează rezervarea"}
+                  </Link>
+                )}
+                <Menu className="ml-auto" label={<>⋯<span className="sr-only"> Mai multe pentru cererea de la {r.name}</span></>}>
+                  {r.status === "nou" && (
+                    <button type="button" className={MENU_ITEM} onClick={() => reject(r)}>
+                      Respinge cererea
+                    </button>
+                  )}
+                  <button type="button" className={MENU_ITEM} onClick={() => setDeleting(r)}>
+                    Șterge cererea
+                  </button>
+                </Menu>
+              </div>
             </div>
           </li>
-        ))}
-      </ul>
+        );
+      })}
       {deleting && (
+        <li className="contents">
         <Confirm
           title="Ștergi cererea?"
           confirmLabel="Șterge cererea"
@@ -96,6 +109,7 @@ export function RequestList({ rows, onChange, fail }: { rows: RequestRow[]; onCh
             <p>Cererea are un document. Dacă îl lași, datele clientului rămân în el; bifează mai jos pentru ștergere completă.</p>
           )}
         </Confirm>
+        </li>
       )}
     </>
   );

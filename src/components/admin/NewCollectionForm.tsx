@@ -10,7 +10,7 @@ import { useAdmin } from "./AdminShell";
 import { CollectionLinkCard } from "./CollectionLinkCard";
 import { PropertyPicker, pickedTitle, type PickedProperty } from "./PropertyPicker";
 import { propertiesForKind } from "./state";
-import { BUTTON, BUTTON_LINE, INPUT } from "./ui";
+import { BUTTON, BUTTON_LINE, INPUT, LEGEND } from "./ui";
 
 const ACTIVE = propertiesForKind("fisa_vizionare", properties);
 const listFor = (deal: keyof typeof DEFAULT_ITEMS) => DEFAULT_ITEMS[deal].join("\n");
@@ -81,7 +81,7 @@ export function NewCollectionForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-8">
+    <form onSubmit={submit} noValidate className="max-w-3xl space-y-12">
       <h1 className="display-md text-ink">Cere documente</h1>
       <PropertyPicker
         list={ACTIVE}
@@ -92,7 +92,8 @@ export function NewCollectionForm() {
         }}
       />
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-        <legend className="text-ink-soft mb-3 text-sm">Cine trimite documentele (opțional)</legend>
+        <legend className={LEGEND}>Cine trimite documentele</legend>
+        <p className="text-muted text-sm sm:col-span-2">Opțional.</p>
         <label className="text-ink-soft text-sm">
           Nume
           <input className={INPUT} maxLength={120} value={personName} onChange={(e) => setPersonName(e.target.value)} />
@@ -103,8 +104,8 @@ export function NewCollectionForm() {
         </label>
       </fieldset>
       <fieldset disabled={busy} className="space-y-3">
-        <legend className="text-ink-soft text-sm">Lista de documente</legend>
-        <div className="flex flex-wrap gap-3">
+        <legend className={LEGEND}>Lista de documente</legend>
+        <div className="mt-4 flex flex-wrap gap-3">
           {(["vanzare", "inchiriere"] as const).map((d) => (
             <label key={d} className={`cursor-pointer border px-4 py-3 text-sm focus-within:outline-2 focus-within:outline-offset-2 ${d === deal ? "border-ink bg-ink text-paper" : "border-line text-ink"}`}>
               <input type="radio" name="deal" className="sr-only" checked={d === deal} onChange={() => changeDeal(d)} />
@@ -122,7 +123,7 @@ export function NewCollectionForm() {
           {error}
         </p>
       )}
-      <button type="submit" className={BUTTON} disabled={busy}>
+      <button type="submit" className={`${BUTTON} w-full sm:w-auto`} disabled={busy}>
         {busy ? "Se creează…" : "Creează linkul"}
       </button>
     </form>

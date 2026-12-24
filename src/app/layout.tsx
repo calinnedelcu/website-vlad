@@ -3,6 +3,7 @@ import { Instrument_Serif, Inter } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StructuredData } from "@/components/StructuredData";
 import { Analytics } from "@/components/Analytics";
+import { PublicOnly } from "@/components/PublicOnly";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StickyContact } from "@/components/StickyContact";
 import { site } from "@/lib/site";
@@ -64,9 +65,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="grain" aria-hidden />
         {/* Cine e Vlad, pentru mașini. Vezi StructuredData. */}
         <StructuredData />
-        <SiteHeader />
+        <PublicOnly>
+          <SiteHeader />
+        </PublicOnly>
         <main className="pt-20">{children}</main>
-        <SiteFooter />
+        <PublicOnly>
+          <SiteFooter />
+        </PublicOnly>
         <StickyContact />
         {/* Numărătoarea vizitelor, fără cookie-uri. Vezi Analytics. */}
         <Analytics />
