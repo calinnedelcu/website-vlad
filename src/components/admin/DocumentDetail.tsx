@@ -20,12 +20,12 @@ import { coverOf } from "./PropertyPhoto";
 import { SignatureLine } from "./SignatureLines";
 import { dealLabel, ignoreMissing, KIND_LABEL, ROLE_LABEL } from "./state";
 import { PdfPicker } from "./PdfPicker";
-import { ACTION, BOTTOM_BAR, BUTTON, fmtDate, fmtDateTime, fmtWhen, MENU_ITEM } from "./ui";
+import { ACTION, BOTTOM_BAR, BUTTON, fmtDateTime, fmtWhen, MENU_ITEM } from "./ui";
 import { useLoad } from "./useLoad";
 
 type Dialog = { t: "cancel" } | { t: "delete" } | { t: "regen"; role: SignerRole };
 
-/** The signing panel opens below the fold on phones. */
+/** The signing panel and a new link (shown only once) open below the fold on phones. */
 const showPanel = (el: HTMLDivElement | null) => el?.scrollIntoView({ block: "start" });
 
 export function DocumentDetail() {
@@ -43,8 +43,7 @@ export function DocumentDetail() {
   const [uploadBusy, setUploadBusy] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  if (error) return <p className="text-bronze" role="alert">{error}</p>;
-  if (!d) return <p role="status">Se încarcă…</p>;
+  if (!d) return error ? <p className="text-bronze" role="alert">{error}</p> : <p role="status">Se încarcă…</p>;
 
   const title = `${KIND_LABEL[d.kind]}, ${d.propertyTitle}`;
   const open = d.status === "trimis" || d.status === "partial";
@@ -97,7 +96,7 @@ export function DocumentDetail() {
         <div>
           <div className="flex items-start justify-between gap-4">
             <p className="text-muted py-2 text-sm">
-              {KIND_LABEL[d.kind]} · {fmtDate(d.createdAt)}
+              {KIND_LABEL[d.kind]} · {fmtWhen(d.createdAt)}
             </p>
             <Menu label="Mai multe ⋯">
               {open && (
@@ -150,7 +149,9 @@ export function DocumentDetail() {
           const fresh = links[s.role];
           return (
             fresh && (
-              <LinkCard key={s.id} kind={d.kind} download={s.state === "signed"} role={fresh.role} token={fresh.token} expiresAt={fresh.expiresAt} phone={s.fields.telefon ?? (s.role === "client" ? clientPhone : undefined)} />
+              <div key={fresh.token} ref={showPanel}>
+                <LinkCard kind={d.kind} download={s.state === "signed"} role={fresh.role} token={fresh.token} expiresAt={fresh.expiresAt} phone={s.fields.telefon ?? (s.role === "client" ? clientPhone : undefined)} />
+              </div>
             )
           );
         })}
@@ -167,9 +168,10 @@ export function DocumentDetail() {
         </section>
       )}
 
-      {actionError && (
+      {/* A failed reload must not hide a new link: it is shown only once. */}
+      {(actionError ?? error) && (
         <p className="text-bronze" role="alert">
-          {actionError}
+          {actionError ?? error}
         </p>
       )}
       {canSign && agencyOpen && (
@@ -181,6 +183,9 @@ export function DocumentDetail() {
               reload();
             }}
           />
+          <button type="button" className={`${ACTION} mt-2`} onClick={() => setAgencyOpen(false)}>
+            Închide fără să semnezi
+          </button>
         </div>
       )}
       {((canSign && !agencyOpen) || canDownload) && (

@@ -36,7 +36,7 @@ export function AdminHeader({ onSignOut }: { onSignOut: () => void }) {
         aria-label="Administrare"
         className={`${open ? "block" : "hidden"} border-line bg-paper absolute inset-x-0 top-full z-40 border-b px-5 py-2 md:static md:flex md:items-center md:gap-6 md:border-0 md:p-0`}
       >
-        <ExportButton className={ITEM} />
+        <ExportButton className={ITEM} onMessage={() => setOpen(true)} />
         <button type="button" className={ITEM} onClick={onSignOut}>
           Deconectare
         </button>

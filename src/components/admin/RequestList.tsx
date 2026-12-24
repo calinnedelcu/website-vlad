@@ -68,7 +68,7 @@ export function RequestList({ rows, onChange, fail }: { rows: RequestRow[]; onCh
                     {r.kind === "vizionare" ? "Creează fișa" : "Creează rezervarea"}
                   </Link>
                 )}
-                <Menu className="ml-auto" label={<span aria-label={`Mai multe pentru cererea de la ${r.name}`}>⋯</span>}>
+                <Menu className="ml-auto" label={<>⋯<span className="sr-only"> Mai multe pentru cererea de la {r.name}</span></>}>
                   {r.status === "nou" && (
                     <button type="button" className={MENU_ITEM} onClick={() => reject(r)}>
                       Respinge cererea
