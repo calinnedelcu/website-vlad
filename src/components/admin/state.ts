@@ -11,6 +11,7 @@ export const KIND_LABEL: Record<DocKind, string> = {
   contract_inchiriere: "Contract închiriere",
   contract_proprietar: "Contract proprietar",
   contract_reprezentare: "Contract reprezentare",
+  oferta_cumparare: "Ofertă de cumpărare",
 };
 export const ROLE_LABEL: Record<SignerRole, string> = { client: "Client", proprietar: "Proprietar", agentie: "Agenție" };
 export const REQUEST_KIND_LABEL: Record<RequestKind, string> = { vizionare: "Vizionare", rezervare: "Rezervare" };
@@ -127,6 +128,7 @@ const KIND_FILTER = {
   rezervare_inchiriere: "rezervari",
   contract_inchiriere: "inchirieri",
   contract_reprezentare: "reprezentare",
+  oferta_cumparare: "oferte",
   contract_proprietar: "proprietari",
   fisa_vizionare: "vizionari",
 } as const satisfies Record<DocKind, string>;
@@ -135,11 +137,11 @@ export const inFilter = (f: Filter, kind: DocKind): boolean => f === "toate" || 
 
 export type PickerProperty = Pick<Property, "slug" | "title" | "kind" | "deal" | "price" | "status" | "specs">;
 
-/** Only active properties (available or reserved, as in the public portfolio); sales for a sale reservation, rentals for a rental, all otherwise. */
+/** Only active properties (available or reserved, as in the public portfolio); sales for a sale reservation or an offer, rentals for a rental, all otherwise. */
 export function propertiesForKind<T extends Pick<Property, "deal" | "status">>(kind: DocKind, list: T[]): T[] {
   const active = list.filter((p) => p.status === "disponibil" || p.status === "rezervat");
   if (kind === "fisa_vizionare" || kind === "contract_proprietar" || kind === "contract_reprezentare") return active;
-  const deal: Deal = kind === "rezervare_vanzare" ? "vanzare" : "inchiriere";
+  const deal: Deal = kind === "rezervare_vanzare" || kind === "oferta_cumparare" ? "vanzare" : "inchiriere";
   return active.filter((p) => p.deal === deal);
 }
 
@@ -173,7 +175,7 @@ function describeSpecs(s: Property["specs"]): string {
 
 /** What the portfolio fills in: price or rent for a reservation or rental, four fields for a representation contract, nothing for the other kinds or a free-text property. */
 export function prefillDeal(kind: DocKind, p: PickerProperty | null): Record<string, string> {
-  if (!p || kind === "fisa_vizionare" || kind === "contract_proprietar") return {};
+  if (!p || kind === "fisa_vizionare" || kind === "contract_proprietar" || kind === "oferta_cumparare") return {};
   const amount = p.price.onRequest ? null : number.format(p.price.amount);
   if (kind === "contract_reprezentare") {
     const rent = p.deal === "inchiriere";

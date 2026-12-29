@@ -17,7 +17,7 @@ import { PropertyPicker, pickedTitle, type PickedProperty } from "./PropertyPick
 import { BUTTON, BUTTON_LINE, INPUT, LEGEND } from "./ui";
 import { useLoad } from "./useLoad";
 
-const KINDS: DocKind[] = ["rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "fisa_vizionare", "contract_proprietar"];
+const KINDS: DocKind[] = ["oferta_cumparare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "fisa_vizionare", "contract_proprietar"];
 const WIDE = new Set([
   "adresa", "observatii", "iban", "titularCont", "sursaPlata",
   "calitate", "adresaCorespondenta", "altiClienti", "persoaneReprezentate", "pretOferta", "alteDateCadastrale", "descriere", "vicii", "beneficiarReal", "modificari",
@@ -82,6 +82,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
   const template = getTemplate(kind);
   const rental = kind === "contract_inchiriere";
   const representation = kind === "contract_reprezentare";
+  const offer = kind === "oferta_cumparare";
   const plata = rental ? plataLaSemnare({ chirie: deal.chirie ?? "", luniGarantie, ultimaLuna }) : null;
 
   const changeKind = (k: DocKind) => {
@@ -149,7 +150,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
     e.preventDefault();
     if (!propertyTitle) return setError("Alege proprietatea sau scrie titlul ei.");
     if (kind === "contract_proprietar") return submitContract();
-    if (!deal.adresa?.trim()) return setError("Completează adresa exactă.");
+    if (!offer && !deal.adresa?.trim()) return setError("Completează adresa exactă.");
     if (rental && !plata) return setError("Scrie chiria lunară în euro, fără zecimale (de exemplu 800).");
     const values = Object.fromEntries(template.dealKeys.map((k) => [k, deal[k] ?? ""]));
     Object.assign(values, plata?.deal);
@@ -230,7 +231,7 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
       <h1 className="display-md text-ink">Document nou</h1>
       {request && (
         <p className="text-ink-soft text-sm">
-          Din cererea lui <strong>{request.name}</strong> ({request.phone}).{kind !== "contract_proprietar" && !representation && " Datele clientului se completează automat."}
+          Din cererea lui <strong>{request.name}</strong> ({request.phone}).{kind !== "contract_proprietar" && !representation && (offer ? " Numele clientului se completează automat." : " Datele clientului se completează automat.")}
         </p>
       )}
 
@@ -257,6 +258,8 @@ function Form({ requestId, request, fail }: { requestId: string | null; request:
           </div>
           {ownerFields}
         </fieldset>
+      ) : offer ? (
+        <p className="text-muted text-sm">Cumpărătorul completează singur oferta: adresa, prețul, plata și termenul. Tu îi trimiți doar linkul.</p>
       ) : (
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
           <legend className={LEGEND}>{kind === "fisa_vizionare" ? "Adresa vizionării" : "Datele contractului"}</legend>

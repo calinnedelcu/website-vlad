@@ -7,7 +7,8 @@ import type { Env } from "../index";
 
 const MAX_PNG = 300 * 1024;
 // base64 of a 300 KB PNG is 400 KB, so this route needs more than the 32 KB JSON cap of the others.
-const MAX_BODY = Math.ceil((MAX_PNG * 4) / 3) + 8 * 1024;
+// The rest is for the fields: a purchase offer has five of up to 1000 characters.
+const MAX_BODY = Math.ceil((MAX_PNG * 4) / 3) + 32 * 1024;
 const MIN_POINTS = 20;
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const DATA_URL = "data:image/png;base64,";
@@ -148,8 +149,8 @@ export async function getSign(env: Env, token: string): Promise<Response> {
     complete: link.status === "semnat",
     signed: link.state === "signed",
     fileReady: link.kind !== "contract_proprietar" || link.fileKey !== null,
-    // Only the owner contract names the property on its page; the other kinds keep their exact response.
-    ...(link.kind === "contract_proprietar" ? { propertyTitle: link.propertyTitle } : {}),
+    // Only these two name the property on their page; the other kinds keep their exact response.
+    ...(link.kind === "contract_proprietar" || link.kind === "oferta_cumparare" ? { propertyTitle: link.propertyTitle } : {}),
   });
 }
 

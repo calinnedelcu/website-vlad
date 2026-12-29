@@ -23,6 +23,7 @@ const MESSAGE_NAME: Record<DocKind, { noun: string; what: string }> = {
   contract_inchiriere: { noun: "Contractul", what: "închiriere" },
   contract_proprietar: { noun: "Contractul", what: "proprietar" },
   contract_reprezentare: { noun: "Contractul", what: "reprezentare exclusivă" },
+  oferta_cumparare: { noun: "Documentul", what: "oferta fermă de cumpărare" },
 };
 
 export const whatsappMessage = (kind: DocKind, link: string, download = false): string => {

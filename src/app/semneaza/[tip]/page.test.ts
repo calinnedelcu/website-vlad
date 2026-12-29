@@ -6,7 +6,7 @@ import { generateMetadata, generateStaticParams } from "./page";
 
 describe("per-document signing pages", () => {
   it("builds one page per document kind", async () => {
-    expect(await generateStaticParams()).toEqual([{ tip: "fisa-vizionare" }, { tip: "rezervare-vanzare" }, { tip: "rezervare-inchiriere" }, { tip: "contract-inchiriere" }, { tip: "contract-proprietar" }, { tip: "contract-reprezentare" }]);
+    expect(await generateStaticParams()).toEqual([{ tip: "fisa-vizionare" }, { tip: "rezervare-vanzare" }, { tip: "rezervare-inchiriere" }, { tip: "contract-inchiriere" }, { tip: "contract-proprietar" }, { tip: "contract-reprezentare" }, { tip: "oferta-cumparare" }]);
   });
 
   it("shows the document name on the WhatsApp card of the viewing sheet", async () => {

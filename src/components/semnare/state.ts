@@ -80,6 +80,16 @@ const FIELD_MESSAGE: Record<string, string> = {
   sursa: "Sursa e prea lungă (maxim 300 de caractere).",
   acordDate: "Alege da sau nu.",
   acordPromovare: "Alege da sau nu.",
+  adresa: "Scrie adresa proprietății (maxim 300 de caractere).",
+  pret: "Scrie prețul în euro, fără zecimale (de exemplu 120.000).",
+  moneda: "Alege moneda.",
+  modalitatePlata: "Scrie cum plătești (maxim 1000 de caractere).",
+  zileContract: "Scrie un număr de zile între 1 și 365.",
+  dataOferta: "Data telefonului nu este corectă. Verific-o și reîncarcă pagina.",
+  imprumut: "Textul e prea lung (maxim 1000 de caractere).",
+  bunuri: "Textul e prea lung (maxim 1000 de caractere).",
+  mentiuni: "Textul e prea lung (maxim 1000 de caractere).",
+  argumentare: "Textul e prea lung (maxim 1000 de caractere).",
 };
 
 /** First zod issue per field, as a short Romanian message. */

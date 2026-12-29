@@ -54,6 +54,11 @@ export default function ConfidentialitatePage() {
             desenată de tine, data și ora semnării și adresa IP.
           </p>
           <p>
+            <strong>Oferta fermă de cumpărare</strong>: numele și condițiile pe care le scrii (adresa proprietății, prețul,
+            modalitatea de plată, detaliile despre împrumut, termenul, bunurile incluse, mențiunile și argumentarea), plus
+            semnătura, data și ora semnării și adresa IP.
+          </p>
+          <p>
             <strong>Contractul de închiriere</strong>: datele proprietarului și ale chiriașului sunt aceleași ca la
             rezervarea de închiriere.
           </p>
@@ -83,6 +88,10 @@ export default function ConfidentialitatePage() {
             <li>
               <strong>cererea de pe site</strong>: acordul tău (lit. a), pe care îl bifezi înainte de trimitere și îl poți
               retrage oricând;
+            </li>
+            <li>
+              <strong>oferta fermă de cumpărare</strong>: pașii pe care îi ceri înainte de încheierea contractului de vânzare
+              (lit. b);
             </li>
             <li>
               <strong>rezervarea de vânzare</strong>: încheierea contractului (lit. b) și obligația legală a agenției de a-și
@@ -123,7 +132,7 @@ export default function ConfidentialitatePage() {
         <Section title="Unde sunt stocate și cui pot fi transmise">
           <p>
             Datele sunt stocate la Cloudflare, furnizorul serviciului care găzduiește cererile și documentele. Pot fi
-            transmise, după caz, proprietarului proprietății pentru care ai cerut vizionarea, partenerilor și
+            transmise, după caz, proprietarului proprietății pentru care ai cerut vizionarea sau ai făcut o ofertă, partenerilor și
             furnizorilor de servicii ai agenției și autorităților publice, când legea o cere. La contractul de
             reprezentare, dacă ești de acord cu promovarea, unele dintre datele tale pot ajunge pe portaluri imobiliare,
             în softuri imobiliare și la persoanele interesate de imobil.
@@ -144,6 +153,10 @@ export default function ConfidentialitatePage() {
             <li>
               <strong>Documentele trimise prin link</strong>: 5 ani de la data tranzacției, cu aceeași regulă ca la
               rezervări. Dacă tranzacția nu are loc, 6 luni de la trimitere.
+            </li>
+            <li>
+              <strong>Ofertele ferme de cumpărare</strong>: 5 ani de la data tranzacției, cu aceeași regulă ca la rezervări.
+              Dacă tranzacția nu are loc, 6 luni de la semnare.
             </li>
             <li>
               <strong>Fișele de vizionare</strong>: 3 ani de la vizionare, cât durează în general dreptul de a face o

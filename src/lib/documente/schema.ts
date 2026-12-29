@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { parseEuro } from "./chirie";
+import { euro, parseEuro } from "./chirie";
 import { getTemplate, signerKeysFor } from "./index";
 import { normalizeText } from "./text";
-import { ACORD, type DocKind, type SignerRole } from "./types";
+import { ACORD, MONEDE, type DocKind, type SignerRole } from "./types";
 
 /** A Romanian mobile (071-079) or landline (02x, 03x), or a foreign number with its country code. Spaces, dots, dashes and "(0)" are allowed. */
 export function isValidPhone(input: string): boolean {
@@ -75,6 +75,28 @@ const iban = z
   .transform((s) => normalizeText(s).replace(/\s+/g, ""))
   .pipe(z.union([z.literal(""), z.string().regex(IBAN)]));
 
+/** Whole euros up to 99.999.999, printed with dots ("120.000"). */
+const pretOferta = z
+  .string()
+  .transform(normalizeText)
+  .pipe(z.string().regex(/^(\d{1,8}|\d{1,3}(?:\.\d{3}){1,2}|\d{1,3}(?: \d{3}){1,2})$/).refine((s) => /[1-9]/.test(s)))
+  .transform((s) => euro(Number(s.replace(/[. ]/g, ""))));
+
+/** `29.12.2026`, the date in Bucharest. */
+export function dataAzi(now = new Date()): string {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bucharest" }).format(now).split("-");
+  return p.reverse().join(".");
+}
+
+/** Within a day of today: the page may stay open past midnight. */
+const dataOferta = z.string().refine((s) => [-1, 0, 1].some((d) => dataAzi(new Date(Date.now() + d * 86400_000)) === s));
+
+const long = text(1, 1000);
+/** Left empty, it is printed as not applicable, so a signed offer has no blank. */
+const optional = text(0, 1000).transform((s) => s || "nu este cazul");
+/** Fields the page marks as optional. */
+export const OPTIONAL_KEYS: ReadonlySet<string> = new Set(["sursa", "imprumut", "bunuri", "mentiuni", "argumentare"]);
+
 const signerShape = {
   nume: text(3, 120),
   dataNasterii: birthDate,
@@ -87,6 +109,16 @@ const signerShape = {
   sursa: short,
   acordDate: z.enum(ACORD),
   acordPromovare: z.enum(ACORD),
+  adresa: short,
+  pret: pretOferta,
+  moneda: z.enum(MONEDE),
+  modalitatePlata: long,
+  imprumut: optional,
+  zileContract: text(1, 3).refine((s) => /^[1-9]\d*$/.test(s) && Number(s) <= 365),
+  dataOferta,
+  bunuri: optional,
+  mentiuni: optional,
+  argumentare: optional,
 };
 
 /** Exactly the template's `signerKeys`, or the role's own keys when `role` is given (all required except `sursa`); unknown keys rejected. */

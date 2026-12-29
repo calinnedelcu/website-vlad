@@ -11,4 +11,5 @@ export const SIGN_PAGES: Record<DocKind, { slug: string; title: string }> = {
   contract_inchiriere: { slug: "contract-inchiriere", title: "Contract de închiriere" },
   contract_proprietar: { slug: "contract-proprietar", title: "Contract cu proprietarul" },
   contract_reprezentare: { slug: "contract-reprezentare", title: "Contract de reprezentare" },
+  oferta_cumparare: { slug: "oferta-cumparare", title: "Ofertă fermă de cumpărare" },
 };
