@@ -93,6 +93,10 @@ describe("property picker", () => {
     expect(propertiesForKind("rezervare_inchiriere", list).map((p) => p.slug)).toEqual(["b"]);
     expect(propertiesForKind("fisa_vizionare", list)).toHaveLength(3);
   });
+  it("a purchase offer takes sales only and leaves the terms to the buyer", () => {
+    expect(propertiesForKind("oferta_cumparare", list).map((p) => p.slug)).toEqual(["a", "c"]);
+    expect(prefillDeal("oferta_cumparare", list[0])).toEqual({});
+  });
   it("contracts offer every active property", () => {
     const mixed: PickerProperty[] = [...list, { ...list[0], slug: "vand", status: "vandut" }];
     expect(propertiesForKind("contract_proprietar", mixed).map((p) => p.slug)).toEqual(["a", "b", "c"]);
@@ -255,8 +259,8 @@ describe("board", () => {
 
 describe("inFilter", () => {
   it("puts every document kind under exactly one filter besides Toate", () => {
-    const kinds = ["rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "fisa_vizionare", "contract_proprietar"] as const;
-    const filters = ["rezervari", "inchirieri", "reprezentare", "proprietari", "vizionari", "cereri", "acte"] as const;
+    const kinds = ["rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "fisa_vizionare", "contract_proprietar", "oferta_cumparare"] as const;
+    const filters = ["oferte", "rezervari", "inchirieri", "reprezentare", "proprietari", "vizionari", "cereri", "acte"] as const;
     for (const k of kinds) {
       expect(inFilter("toate", k)).toBe(true);
       expect(filters.filter((f) => inFilter(f, k))).toHaveLength(1);

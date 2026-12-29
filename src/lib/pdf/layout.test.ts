@@ -85,11 +85,12 @@ describe("layoutDocument", () => {
     expect(winter).toContain("15.01.2026, 10:30");
   });
 
-  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare"] as DocKind[])(
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "oferta_cumparare"] as DocKind[])(
     "no line exceeds the page width (%s)",
     (kind) => {
       const d = data(kind);
-      d.deal[d.template.dealKeys[0]] = "x".repeat(300); // an unbreakable word
+      if (kind === "oferta_cumparare") d.signers.client!.mentiuni = "x".repeat(300);
+      else d.deal[d.template.dealKeys[0]] = "x".repeat(300); // an unbreakable word
       for (const line of layoutDocument(d, evidence(d), measure, PAGE_W).flat()) {
         if (line.text) expect(line.x + measure(line.text, line.size)).toBeLessThanOrEqual(PAGE_W - MARGIN_X + 1e-6);
         expect(line.x).toBeGreaterThanOrEqual(MARGIN_X - 1e-6);
@@ -113,7 +114,7 @@ describe("layoutDocument", () => {
     expect(lines.some((l) => l.includes("\n"))).toBe(false);
   });
 
-  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare"] as DocKind[])(
+  it.each(["fisa_vizionare", "rezervare_vanzare", "rezervare_inchiriere", "contract_inchiriere", "contract_reprezentare", "oferta_cumparare"] as DocKind[])(
     "reserves a signature image with name and date for every signer (%s)",
     (kind) => {
       const d = data(kind, "Ion Popescu");

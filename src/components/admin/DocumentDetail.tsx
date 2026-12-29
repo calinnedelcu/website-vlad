@@ -306,6 +306,16 @@ const FIELD_LABEL: Record<string, string> = {
   sursa: "Sursa",
   acordDate: "Acordul pentru prelucrarea datelor",
   acordPromovare: "Acordul pentru promovare",
+  adresa: "Adresa proprietății",
+  pret: "Preț (EUR)",
+  moneda: "Moneda plății",
+  modalitatePlata: "Modalitatea de plată",
+  imprumut: "Detalii despre împrumut",
+  zileContract: "Termen contract (zile)",
+  dataOferta: "Data ofertei",
+  bunuri: "Bunuri incluse în preț",
+  mentiuni: "Mențiuni",
+  argumentare: "Argumentare",
 };
 const DATA_TITLE: Record<SignerRole, string> = { client: "Datele clientului", proprietar: "Datele proprietarului", agentie: "Datele agenției" };
 

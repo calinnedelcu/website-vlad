@@ -193,3 +193,13 @@ Migrarea `0005_contract_reprezentare.sql` adaugă tipul `contract_reprezentare` 
 - **dacă migrarea dă eroare, nu rula `npm run deploy`**.
 
 Până la migrare și deploy, crearea unui contract de reprezentare din admin dă eroare, iar restul merge ca înainte. De aceea, migrarea și deploy-ul Worker-ului se fac imediat după merge.
+
+## 13. Lansarea ofertei ferme de cumpărare (după merge)
+
+Migrarea `0006_oferta_cumparare.sql` adaugă tipul `oferta_cumparare` în lista permisă pe `documents`. Urmează pașii 1-6 din secțiunea 9, cu trei diferențe:
+
+- la repetiția locală trebuie să apară doar `0006_oferta_cumparare.sql`;
+- după migrare, definiția tabelului `documents` arată `oferta_cumparare`;
+- **dacă migrarea dă eroare, nu rula `npm run deploy`**.
+
+Până la migrare și deploy, crearea unei oferte din admin dă eroare, iar restul merge ca înainte. De aceea, migrarea și deploy-ul Worker-ului se fac imediat după merge.

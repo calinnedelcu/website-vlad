@@ -58,6 +58,15 @@ describe("privacy page", () => {
     expect(text).toContain("Contractele de reprezentare se păstrează la fel");
   });
 
+  it("covers the purchase offer: data, legal basis and retention", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
+    const page = (await import("./page")).default;
+    const text = renderToStaticMarkup(createElement(page)).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("Oferta fermă de cumpărare: numele și condițiile pe care le scrii");
+    expect(text).toContain("oferta fermă de cumpărare: pașii pe care îi ceri înainte de încheierea contractului de vânzare (lit. b)");
+    expect(text).toContain("Ofertele ferme de cumpărare: 5 ani de la data tranzacției");
+  });
+
   it("covers the rental contract: data, legal basis and retention", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://w.example.workers.dev");
     const page = (await import("./page")).default;

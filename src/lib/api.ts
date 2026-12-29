@@ -222,7 +222,7 @@ export interface SignInfo {
   signed: boolean;
   /** False only for a contract whose file is not uploaded yet. */
   fileReady: boolean;
-  /** Sent only for the owner contract, whose page names the property. */
+  /** Sent only for the owner contract and the purchase offer, whose pages name the property. */
   propertyTitle?: string;
 }
 export interface SignBody {

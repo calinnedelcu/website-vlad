@@ -16,6 +16,7 @@ import { useLoad } from "./useLoad";
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "toate", label: "Toate" },
   { key: "cereri", label: "Cereri" },
+  { key: "oferte", label: "Oferte" },
   { key: "rezervari", label: "Rezervări" },
   { key: "inchirieri", label: "Închirieri" },
   { key: "reprezentare", label: "Reprezentare" },

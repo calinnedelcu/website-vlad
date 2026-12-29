@@ -1,4 +1,4 @@
-export type DocKind = "fisa_vizionare" | "rezervare_vanzare" | "rezervare_inchiriere" | "contract_inchiriere" | "contract_proprietar" | "contract_reprezentare";
+export type DocKind = "fisa_vizionare" | "rezervare_vanzare" | "rezervare_inchiriere" | "contract_inchiriere" | "contract_proprietar" | "contract_reprezentare" | "oferta_cumparare";
 
 export type SignerRole = "client" | "proprietar" | "agentie";
 
@@ -18,10 +18,23 @@ export interface SignerFields {
   /** The owner's own answers to the two GDPR questions of the representation contract; one of `ACORD`. */
   acordDate?: string;
   acordPromovare?: string;
+  /** The buyer's terms in the purchase offer. */
+  adresa?: string;
+  pret?: string;
+  moneda?: string; // one of `MONEDE`
+  modalitatePlata?: string;
+  imprumut?: string;
+  zileContract?: string;
+  dataOferta?: string; // DD.MM.YYYY
+  bunuri?: string;
+  mentiuni?: string;
+  argumentare?: string;
 }
 
 /** The two possible answers to a consent question, as printed in the document. */
 export const ACORD = ["Da, sunt de acord", "Nu, nu sunt de acord"] as const;
+
+export const MONEDE = ["EUR", "RON", "USD"] as const;
 
 /** Keys per kind are listed in each template's `dealKeys`. */
 export type DealFields = Record<string, string>;

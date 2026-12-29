@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { canonicalText, sha256Hex } from "../../src/lib/documente/canonical";
 import { ACORD, getTemplate } from "../../src/lib/documente";
+import { dataAzi, signerFieldsSchema } from "../../src/lib/documente/schema";
 import type { DocDetail } from "../../src/lib/documente/api-types";
 import worker from "../src/index";
 
@@ -720,5 +721,52 @@ describe("contract_reprezentare", () => {
     const no = { ...owner, acordDate: ACORD[1], acordPromovare: ACORD[1] };
     expect((await ownerSign(token, no)).status).toBe(201);
     expect((await detail(id)).signers.find((s) => s.role === "proprietar")!.fields).toEqual(no);
+  });
+});
+
+describe("oferta_cumparare", () => {
+  const template = getTemplate("oferta_cumparare");
+  const terms: Record<string, string> = {
+    nume: "Ion Popescu", adresa: "Str. Florilor 1", pret: "120000", moneda: "EUR", modalitatePlata: "cash",
+    imprumut: "", zileContract: "45", dataOferta: dataAzi(), bunuri: "", mentiuni: "", argumentare: "",
+  };
+  const create = async () => {
+    const res = await admin("POST", "/admin/documents", { kind: "oferta_cumparare", propertyTitle: "Apartament 3 camere", deal: {} });
+    expect(res.status).toBe(201);
+    const b = (await res.json()) as Created;
+    expect(b.links.map((l) => l.role)).toEqual(["client"]);
+    return { id: b.id, token: b.links[0].token };
+  };
+  /** Hashes the parsed terms, as the page does. */
+  const send = async (token: string, fields: Record<string, string>, signaturePng = png()) => {
+    const p = signerFieldsSchema("oferta_cumparare", "client").safeParse(fields);
+    const mine = p.success ? p.data : fields;
+    const textSha256 = await sha256Hex(canonicalText({ template, deal: {}, signers: { client: mine } as never }, "client"));
+    return call(`/sign/${token}`, { method: "POST", body: JSON.stringify({ fields: mine, consent: true, signaturePng, points: 40, textSha256 }) });
+  };
+
+  it("names the property, and the buyer's signature alone completes it with their terms", async () => {
+    const { id, token } = await create();
+    expect(await (await call(`/sign/${token}`)).json()).toMatchObject({ role: "client", propertyTitle: "Apartament 3 camere", deal: {} });
+    const res = await send(token, terms);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ ok: true, complete: true });
+    const d = await detail(id);
+    expect(d.status).toBe("semnat");
+    expect(d.documentSha256).toBe(d.signers[0].textSha256);
+    expect(d.signers[0].fields).toMatchObject({ pret: "120.000", imprumut: "nu este cazul" });
+  });
+
+  it("refuses an offer without a price or with an old date", async () => {
+    const { token } = await create();
+    expect((await send(token, { ...terms, pret: "" })).status).toBe(400);
+    expect((await send(token, { ...terms, dataOferta: "01.01.2020" })).status).toBe(400);
+  });
+
+  it("fits the body limit with the longest terms and the largest signature", async () => {
+    const { token } = await create();
+    const long = "\u201E".repeat(1000); // 3 bytes each
+    const fields = { ...terms, modalitatePlata: long, imprumut: long, bunuri: long, mentiuni: long, argumentare: long };
+    expect((await send(token, fields, png(300 * 1024))).status).toBe(201);
   });
 });

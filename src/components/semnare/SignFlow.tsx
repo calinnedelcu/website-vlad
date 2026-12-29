@@ -13,8 +13,8 @@ import {
   postSign,
   type SignInfo,
 } from "../../lib/api";
-import { ACORD, canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
-import { signerFieldsSchema } from "../../lib/documente/schema";
+import { ACORD, MONEDE, canonicalText, getTemplate, sha256Hex, type DocData, type SignerFields } from "../../lib/documente";
+import { dataAzi, OPTIONAL_KEYS, signerFieldsSchema } from "../../lib/documente/schema";
 import { FileMismatchError, saveBytes, TemplateVersionError, toPdfInput, verifyOriginal, VERSION_MESSAGE } from "../../lib/pdf/input";
 import { formatSize } from "../../lib/size";
 import { ContractPreview } from "./ContractPreview";
@@ -54,7 +54,26 @@ const LABEL: Record<string, string> = {
   sursa: "Sursa (de unde ați auzit prima oară de proprietate)",
   acordDate: "Acordul pentru prelucrarea datelor",
   acordPromovare: "Acordul pentru promovare",
+  adresa: "Adresa proprietății",
+  pret: "Prețul oferit (EUR)",
+  moneda: "Moneda în care plătești",
+  modalitatePlata: "Modalitatea de plată",
+  imprumut: "Detalii despre împrumut",
+  zileContract: "În câte zile se încheie contractul de vânzare",
+  dataOferta: "Data ofertei",
+  bunuri: "Bunuri incluse în preț",
+  mentiuni: "Mențiuni",
+  argumentare: "Argumentare",
 };
+/** What to write in a field, from the notes on the agency's paper offer. */
+const HINT: Record<string, string> = {
+  nume: "Dacă sunteți doi cumpărători, scrie ambele nume.",
+  modalitatePlata: "Sume cash, transfer bancar, credit ipotecar, Programul Noua Casă etc.",
+  imprumut: "Dacă iei credit pentru restul de plată.",
+  bunuri: "Mobila sau aparatele pe care le-ai stabilit cu vânzătorul.",
+};
+const MULTILINE = new Set(["modalitatePlata", "imprumut", "bunuri", "mentiuni", "argumentare"]);
+const WIDE = new Set(["domiciliu", "sursa", "adresa", ...MULTILINE]);
 /** Fields answered with one of `ACORD` instead of typed. */
 const QUESTION: Record<string, string> = {
   acordDate:
@@ -193,7 +212,7 @@ function Download({ token, complete }: { token: string; complete: boolean }) {
 
 function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: (s: Screen) => void }) {
   const template = useMemo(() => getTemplate(info.kind), [info.kind]);
-  const [values, setValues] = useState<Record<string, string>>(() =>
+  const [typed, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(template.signerKeys.map((k) => [k, info.fields[k] ?? ""])),
   );
   const [consent, setConsent] = useState(false);
@@ -206,6 +225,8 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
   // An earlier POST failed transiently (network/5xx): a later 409 deja_semnat then means that one was stored.
   const transient = useRef(false);
 
+  // The offer is dated the day it is signed, even if the page was opened earlier.
+  const values = "dataOferta" in typed ? { ...typed, dataOferta: dataAzi() } : typed;
   // `sursa` is optional and the schema rejects an empty string, so an empty one is left out.
   const payload = Object.fromEntries(Object.entries(values).filter(([k, v]) => k !== "sursa" || v.trim() !== ""));
   const parsed = signerFieldsSchema(info.kind, info.role).safeParse(payload);
@@ -218,6 +239,7 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
   const sigProblem = signatureProblem(sig.points, sig.png);
   const firstBad = template.signerKeys.find((k) => errors[k]);
   const isContract = info.kind === "contract_proprietar";
+  const isOffer = info.kind === "oferta_cumparare";
   const loadFile = useCallback(() => loadContract(token, info.deal.fileSha256), [token, info.deal.fileSha256]);
   const hint = submitHint({
     invalidField: firstBad ? LABEL[firstBad] : null,
@@ -283,8 +305,8 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       <div>
         <p className="eyebrow text-muted">Semnare document</p>
         <h1 className="display-md text-ink mt-3">{template.title}</h1>
-        {isContract && info.propertyTitle && <p className="text-ink mt-2">Proprietatea: {info.propertyTitle}</p>}
-        <p className="text-ink-soft mt-3">Completează datele tale, citește documentul și semnează cu degetul.</p>
+        {info.propertyTitle && <p className="text-ink mt-2">Proprietatea: {info.propertyTitle}</p>}
+        <p className="text-ink-soft mt-3">Completează {isOffer ? "condițiile ofertei" : "datele tale"}, citește documentul și semnează cu degetul.</p>
       </div>
 
       {isContract && <ContractPreview load={loadFile} />}
@@ -302,24 +324,44 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
       )}
 
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-        {template.signerKeys.filter((k) => !(k in QUESTION)).map((k) => {
+        {template.signerKeys.filter((k) => !(k in QUESTION) && k !== "dataOferta").map((k) => {
           const msg = touched[k] ? errors[k] : undefined;
+          const hint = isOffer ? HINT[k] : undefined;
+          const field = {
+            className: `${INPUT} ${msg ? "border-bronze" : ""}`,
+            required: !OPTIONAL_KEYS.has(k),
+            "aria-invalid": msg ? (true as const) : undefined,
+            "aria-describedby": [hint && `hint-${k}`, msg && `err-${k}`].filter(Boolean).join(" ") || undefined,
+            value: values[k],
+            onChange: (e: { target: { value: string } }) => setValues((v) => ({ ...v, [k]: e.target.value })),
+            onBlur: () => setTouched((t) => ({ ...t, [k]: true })),
+          };
           return (
-            <label key={k} className={`text-ink-soft text-sm ${k === "domiciliu" || k === "sursa" ? "sm:col-span-2" : ""}`}>
+            <label key={k} className={`text-ink-soft text-sm ${WIDE.has(k) ? "sm:col-span-2" : ""}`}>
               {LABEL[k]}
-              {k === "sursa" ? " (opțional)" : ""}
-              <input
-                className={`${INPUT} ${msg ? "border-bronze" : ""}`}
-                type={k === "dataNasterii" ? "date" : k === "email" ? "email" : k === "telefon" ? "tel" : "text"}
-                autoComplete={(AUTO as Record<string, string>)[k] ?? "off"}
-                inputMode={k === "cnp" ? "numeric" : undefined}
-                required={k !== "sursa"}
-                aria-invalid={msg ? true : undefined}
-                aria-describedby={msg ? `err-${k}` : undefined}
-                value={values[k]}
-                onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}
-                onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
-              />
+              {OPTIONAL_KEYS.has(k) ? " (opțional)" : ""}
+              {k === "moneda" ? (
+                <select {...field}>
+                  <option value="">Alege</option>
+                  {MONEDE.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              ) : MULTILINE.has(k) ? (
+                <textarea {...field} rows={3} />
+              ) : (
+                <input
+                  {...field}
+                  type={k === "dataNasterii" ? "date" : k === "email" ? "email" : k === "telefon" ? "tel" : "text"}
+                  autoComplete={(AUTO as Record<string, string>)[k] ?? "off"}
+                  inputMode={k === "cnp" || k === "pret" || k === "zileContract" ? "numeric" : undefined}
+                />
+              )}
+              {hint && (
+                <span id={`hint-${k}`} className="text-muted mt-1 block text-sm">
+                  {hint}
+                </span>
+              )}
               {msg && (
                 <span id={`err-${k}`} className="text-bronze mt-1 block text-sm">
                   {msg}
@@ -361,7 +403,8 @@ function Form({ token, info, onDone }: { token: string; info: SignInfo; onDone: 
 
       <div className="space-y-4">
         <DocumentView data={data} role={info.role} />
-        <Download token={token} complete={false} />
+        {/* An unsigned offer has nothing to download: every clause is the buyer's to fill in. */}
+        {!isOffer && <Download token={token} complete={false} />}
       </div>
 
       <label className="text-ink flex items-start gap-3 text-sm">

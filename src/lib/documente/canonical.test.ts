@@ -113,6 +113,7 @@ describe("existing templates' text is unchanged", () => {
     "rezervare_inchiriere@2": { empty: "f20db6282cc9162976d609ed05c1e236a213495def1132a2ce22cd6f479da1da", signed: "a26917922023e107340728a5020d9d716a90ae2c63cc7e09208939a77aea5600" },
     "contract_inchiriere@1": { empty: "aae9cd77d998677d539fc553492535a5533d7827ec8a0aa00a248ab4db9e7fe3", signed: "77ad0b659a98cbdbe9492472ac2b1ffe1c2d6ea01bd7f7882bc65e34a7cd1809" },
     "contract_reprezentare@1": { empty: "ae5c0625576425fba382044e77428e84ffa3b8825b037566e352fcc628a69e40", signed: "86a7a4adbecd80a77a90118b68a12c429d68d4a65f623b87c79404126effb90c" },
+    "oferta_cumparare@1": { empty: "8deecd896b6ee4c20a33b92aace448a46e23a3ccc945953f02d3b2e09acf9ef8", signed: "784699db69cfc054fed6420ffb71463b7ba593be3c6bd7230d0eaa1d0db431fa" },
     "rezervare_vanzare@2": { empty: "a46572aedeadcda89ee9d1bc720bcdc4d382ab80810182d5a2e018d523e03d47", signed: "1712392ed3bf99d315fafca1741ce41847f42094fa9c44de3037e2f968cffbda" },
   };
   function fixture(version: string, signed: boolean): DocData {
